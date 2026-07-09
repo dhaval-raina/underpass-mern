@@ -1,0 +1,195 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Underpass {
+  id                         Int       @id @default(autoincrement())
+  underpass_name             String?   @db.VarChar(255)
+  device_id                  String?   @db.VarChar(255)
+  mac_id                     String?   @db.VarChar(255)
+  zone_id                    Int?
+  zones_id                   Int?
+  ward_id                    Int?
+  description                String?   @db.Text
+  address                    String?   @db.Text
+  latitude                   String?   @db.VarChar(255)
+  longitude                  String?   @db.VarChar(255)
+  status                     Boolean   @default(true)
+  percentage                 Int?
+  barrier_status             String?   @db.VarChar(255)
+  water_status               String?   @db.VarChar(255)
+  rtsp_url                   String?   @db.VarChar(100)
+  height                     String?   @db.VarChar(255)
+  closing_height             String?   @db.VarChar(255)
+  lidar_distance             Int?
+  underpass_status           Int       @default(1)
+  underpass_status_updated_at DateTime?
+  ota_status                 Int?
+  is_calibrate_required      Int?
+  calibrate_data             BigInt?
+  is_lidar                   Int?
+  lidar_calibrate_data       BigInt?
+  ota_updated_at             DateTime?
+  submersible_updated_at     DateTime?
+  lidar_updated_at           DateTime?
+  manual_barrier_sms         String?   @db.Text
+  slaves                     Json?
+  deleted_at                 DateTime?
+  created_at                 DateTime  @default(now())
+  updated_at                 DateTime  @updatedAt
+
+  history         UnderpassHistory[]
+  barrierControls BarrierManualControl[]
+  cameras         Camera[]
+  underpassUsers  UnderpassUser[]
+  users           User[]
+
+  @@index([device_id])
+  @@index([mac_id])
+  @@index([zones_id])
+  @@index([ward_id])
+  @@index([status])
+  @@map("underpasses")
+}
+
+model UnderpassHistory {
+  id                Int       @id @default(autoincrement())
+  u_id              Int
+  percentage        Int?
+  barrier_status    String?   @db.VarChar(255)
+  lidar_distance    Int?
+  submersible_value Int?
+  version           Int?
+  action            Boolean?
+  water_status      String?   @db.VarChar(255)
+  slaves            Json?
+  incoming_json     Json?
+  deleted_at        DateTime?
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @updatedAt
+
+  underpass Underpass @relation(fields: [u_id], references: [id])
+
+  @@index([u_id, created_at])
+  @@index([created_at])
+  @@map("underpass_history")
+}
+
+model BarrierManualControl {
+  id           Int       @id @default(autoincrement())
+  device_id    Int
+  underpass_id Int?
+  action       String    @db.VarChar(10)
+  flag         Boolean   @default(false)
+  count        Int       @default(0)
+  user_id      Int
+  deleted_at   DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  underpass Underpass? @relation(fields: [underpass_id], references: [id])
+
+  @@index([device_id, count, created_at])
+  @@map("barrier_manual_controls")
+}
+
+model Zones {
+  id         Int       @id @default(autoincrement())
+  name       String    @db.VarChar(255)
+  deleted_at DateTime?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+
+  wards     Ward[]
+
+  @@map("zones")
+}
+
+model Ward {
+  id         Int       @id @default(autoincrement())
+  zones_id   Int
+  name       String    @db.VarChar(255)
+  deleted_at DateTime?
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+
+  zone Zones @relation(fields: [zones_id], references: [id])
+
+  @@map("wards")
+}
+
+model Camera {
+  id           Int       @id @default(autoincrement())
+  underpass_id Int
+  label        String    @db.VarChar(255)
+  rtsp_url     String    @db.VarChar(255)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+
+  underpass Underpass @relation(fields: [underpass_id], references: [id])
+
+  @@map("cameras")
+}
+
+model Macdevice {
+  id          Int       @id @default(autoincrement())
+  mac_address String    @unique @db.VarChar(255)
+  deleted_at  DateTime?
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+
+  @@map("macdevices")
+}
+
+model UpdateUnderpassApiLog {
+  id            Int       @id @default(autoincrement())
+  request_data  Json?
+  response_data Json?
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  @@map("update_underpass_api_logs")
+}
+
+model UnderpassUser {
+  id           Int @id @default(autoincrement())
+  underpass_id Int
+  user_id      Int
+
+  underpass Underpass @relation(fields: [underpass_id], references: [id])
+
+  @@map("underpass_user")
+}
+
+model User {
+  id                 Int       @id @default(autoincrement())
+  name               String    @db.VarChar(255)
+  email              String    @unique @db.VarChar(255)
+  mobile_no          String?   @unique @db.VarChar(255)
+  profile_image      String?   @db.VarChar(255)
+  role               String    @default("Visitor") @db.VarChar(50)
+  municipality_id    Int?
+  underpass_id       Int?
+  email_verified_at  DateTime?
+  password           String    @db.VarChar(255)
+  wallet_balance     Decimal   @default(0) @db.Decimal(10, 2)
+  stripe_customer_id String?   @db.VarChar(255)
+  is_active          Boolean   @default(true)
+  verify_token       String?   @db.VarChar(255)
+  remember_token     String?   @db.VarChar(100)
+  deleted_at         DateTime?
+  created_at         DateTime  @default(now())
+  updated_at         DateTime  @updatedAt
+
+  underpass Underpass? @relation(fields: [underpass_id], references: [id])
+
+  @@index([email])
+  @@index([mobile_no])
+  @@map("users")
+}

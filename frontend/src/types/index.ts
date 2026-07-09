@@ -1,0 +1,84 @@
+export type Role = 'SuperAdmin' | 'Municipality' | 'Visitor' | 'Underpass';
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  mobile_no?: string;
+  role: Role;
+  profile_image?: string;
+}
+
+export interface BarrierSlave {
+  left_status?: number | null;
+  right_status?: number | null;
+}
+
+export interface Underpass {
+  _id: string;
+  underpass_name?: string;
+  device_id?: string;
+  mac_id?: string;
+  zone_id?: number;
+  zones_id?: { _id: string; name: string };
+  ward_id?: { _id: string; name: string };
+  description?: string;
+  address?: string;
+  latitude?: string;
+  longitude?: string;
+  status: boolean;
+  percentage?: number;
+  barrier_status?: string;
+  barrier_status_display?: string;
+  water_status?: string;
+  height?: string;
+  closing_height?: string;
+  lidar_distance?: number;
+  underpass_status: number;
+  device_status?: string;
+  underpass_status_updated_at?: string;
+  ota_status?: number;
+  is_calibrate_required?: number;
+  is_lidar?: number;
+  rtsp_url?: string;
+  manual_barrier_sms?: string;
+  slaves?: BarrierSlave[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UnderpassHistory {
+  _id: string;
+  u_id: string;
+  percentage?: number;
+  barrier_status?: string;
+  lidar_distance?: number;
+  submersible_value?: number;
+  version?: number;
+  action?: boolean;
+  water_status?: string;
+  slaves?: BarrierSlave[];
+  incoming_json?: Record<string, unknown>;
+  water_level?: number;
+  created_at: string;
+}
+
+export interface PaginatedResponse<T> {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    pages: number;
+  };
+}
+
+export const BARRIER_STATUS_MAP: Record<number, string> = {
+  1: 'Open',
+  2: 'Closed',
+  3: 'Other',
+  4: 'Opening',
+  5: 'Closing',
+  6: 'Fault',
+  7: 'Comm Loss',
+};

@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Testing
+coverage/
+.nyc_output/
+
+# Next.js
+.next/
+out/
+build/
+
+# Production
+dist/
+*.log
+
+# Environment variables
+.env
+.env.production
+.env.local
+.env.development
+.env.*.local
+
+# macOS
+.DS_Store
+
+# Editor directories and files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Misc
+Thumbs.db
+*.db-shm
+*.db-wal
+.opencode
+.agent
+.package-lock.json
+npm-debug.log*
