@@ -47,7 +47,8 @@ describe('GET /api/underpasses', () => {
     vi.mocked(prisma.underpass.findMany).mockResolvedValue([{
       id: 1, underpass_name: 'Test', device_id: 'D1', zones_id: null, ward_id: null,
       barrier_status: '1', slaves: null, deleted_at: null, underpass_status: 1,
-      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      created_at: new Date(), updated_at: new Date(),
+      status: true, mac_id: null, percentage: null, lidar_distance: null, height: null, closing_height: null, water_status: null, rtsp_url: null, zone_id: null, description: null, address: null, latitude: null, longitude: null, ota_status: null, is_calibrate_required: null, is_lidar: null, ota_updated_at: null, submersible_updated_at: null, lidar_updated_at: null, underpass_status_updated_at: null, manual_barrier_sms: null, calibrate_data: null, lidar_calibrate_data: null,
     }]);
     const res = await request(app).get('/api/underpasses');
     expect(res.status).toBe(200);

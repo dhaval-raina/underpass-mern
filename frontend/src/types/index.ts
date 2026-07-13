@@ -1,7 +1,7 @@
 export type Role = 'SuperAdmin' | 'Municipality' | 'Visitor' | 'Underpass';
 
 export interface User {
-  id: string;
+  id: number;
   name: string;
   email: string;
   mobile_no?: string;
@@ -9,9 +9,34 @@ export interface User {
   profile_image?: string;
 }
 
+export interface AdminUser extends User {
+  is_active: boolean;
+  underpasses?: { id: number; underpass_name: string }[];
+  created_at: string;
+  updated_at: string;
+}
+
 export interface BarrierSlave {
   left_status?: number | null;
   right_status?: number | null;
+}
+
+export interface Zone {
+  id: number;
+  name: string;
+  deleted_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Ward {
+  id: number;
+  zones_id: number;
+  name: string;
+  zone_name?: string;
+  deleted_at?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Underpass {

@@ -278,6 +278,7 @@ export default function UnderpassDetailPage() {
             data={historyData?.data || []}
             loading={historyLoading}
             pageSize={10}
+            emptyMessage="No history records found."
           />
         </CardContent>
       </Card>

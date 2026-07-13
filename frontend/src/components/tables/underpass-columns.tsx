@@ -5,16 +5,12 @@ import { Underpass } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowUpDown, Eye, Pencil } from 'lucide-react';
+import { Eye, Pencil } from 'lucide-react';
 
 export const columns: ColumnDef<Underpass>[] = [
   {
     accessorKey: 'underpass_name',
-    header: ({ column }) => (
-      <Button variant="ghost" onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}>
-        Name <ArrowUpDown className="ml-2 h-3 w-3" />
-      </Button>
-    ),
+    header: 'Name',
     cell: ({ row }) => (
       <Link href={`/${row.original._id}`} className="font-medium hover:underline">
         {row.original.underpass_name || 'Unnamed'}

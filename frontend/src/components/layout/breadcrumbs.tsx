@@ -2,13 +2,21 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronRight, Home } from 'lucide-react';
+import { ChevronLeft, Home } from 'lucide-react';
 
 const routeLabels: Record<string, string> = {
   '/': 'Dashboard',
   '/underpasses': 'Underpasses',
   '/history': 'History',
+  '/error-history': 'Error History',
+  '/mac-binding': 'MAC Binding',
+  '/ota-update': 'OTA Update',
   '/users': 'Users',
+  '/zones': 'Zones',
+  '/wards': 'Wards',
+  '/users/super-admin': 'Super Admins',
+  '/users/underpass-admin': 'Underpass Admins',
+  '/profile': 'Profile',
 };
 
 export function Breadcrumbs() {

@@ -223,4 +223,101 @@ router.get(
   })
 );
 
+// GET /error-history (all underpasses, filtered by water level errors)
+router.get(
+  '/error-history/list',
+  authenticate,
+  asyncHandler(async (req: AuthRequest, res: Response) => {
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 50));
+    const { start_date, end_date, underpass_id } = req.query;
+
+    const where: Record<string, unknown> = { deleted_at: null };
+    if (start_date && end_date) {
+      where.created_at = { gte: new Date(start_date as string), lte: new Date(end_date as string) };
+    }
+    if (underpass_id) where.u_id = Number(underpass_id);
+
+    const [data, total] = await Promise.all([
+      prisma.underpassHistory.findMany({
+        where,
+        orderBy: { created_at: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        include: { underpass: { select: { underpass_name: true, device_id: true } } },
+      }),
+      prisma.underpassHistory.count({ where }),
+    ]);
+
+    const enhanced = data.map((h) => ({
+      ...h,
+      underpass_name: h.underpass?.underpass_name,
+      device_id: h.underpass?.device_id,
+      water_level: computeWaterLevel(h.lidar_distance ?? undefined, undefined, h.submersible_value ?? undefined),
+      underpass: undefined,
+    }));
+
+    sendPaginated(res, enhanced, { page, limit, total, pages: Math.ceil(total / limit) });
+  })
+);
+
+// GET /:id/chart-data (resampled time-series data for charts)
+router.get(
+  '/:id/chart-data',
+  authenticate,
+  asyncHandler(async (req, res: Response) => {
+    const id = parseId(req.params.id);
+    const { start_date, end_date } = req.query;
+    const intervalMinutes = parseInt(req.query.interval as string) || 5;
+
+    const where: Record<string, unknown> = { u_id: id, deleted_at: null };
+    if (start_date && end_date) {
+      where.created_at = { gte: new Date(start_date as string), lte: new Date(end_date as string) };
+    }
+
+    const records = await prisma.underpassHistory.findMany({
+      where,
+      orderBy: { created_at: 'asc' },
+      select: { created_at: true, percentage: true, lidar_distance: true, barrier_status: true, submersible_value: true },
+    });
+
+    const bucketMap = new Map<number, { sum: number; count: number; lidar_distance: number | null; barrier_status: string | null; submersible_value: number | null }>();
+    const interval = intervalMinutes * 60 * 1000;
+
+    for (const rec of records) {
+      const timeKey = Math.floor(new Date(rec.created_at).getTime() / interval) * interval;
+      const bucket = bucketMap.get(timeKey);
+
+      if (bucket) {
+        if (rec.percentage !== null) {
+          bucket.sum += rec.percentage;
+          bucket.count += 1;
+        }
+        if (rec.lidar_distance !== null) bucket.lidar_distance = rec.lidar_distance;
+        if (rec.barrier_status !== null) bucket.barrier_status = rec.barrier_status;
+      } else {
+        bucketMap.set(timeKey, {
+          sum: rec.percentage ?? 0,
+          count: rec.percentage !== null ? 1 : 0,
+          lidar_distance: rec.lidar_distance ?? null,
+          barrier_status: rec.barrier_status ?? null,
+          submersible_value: rec.submersible_value ?? null,
+        });
+      }
+    }
+
+    const resampled = Array.from(bucketMap.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([time, bucket]) => ({
+        time,
+        avg_percentage: bucket.count > 0 ? bucket.sum / bucket.count : null,
+        lidar_distance: bucket.lidar_distance,
+        barrier_status: bucket.barrier_status,
+        submersible_value: bucket.submersible_value,
+      }));
+
+    sendSuccess(res, resampled);
+  })
+);
+
 export default router;

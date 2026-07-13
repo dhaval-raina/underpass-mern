@@ -1,6 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import { Underpass, UnderpassHistory, PaginatedResponse } from '@/types';
+import { Underpass, UnderpassHistory, PaginatedResponse, Zone, Ward, AdminUser } from '@/types';
+
+export interface MacBindingData {
+  underpasses: { id: number; underpass_name: string; device_id: string | null; mac_id: string | null }[];
+  macdevices: { id: number; mac_address: string; created_at: string }[];
+}
+
+export interface OtaData {
+  underpasses: { id: number; underpass_name: string; device_id: string | null; mac_id: string | null; ota_status: number | null; ota_updated_at: string | null }[];
+  macdevices: { id: number; mac_address: string }[];
+}
 
 function mapUnderpass(raw: Record<string, unknown>): Underpass {
   return { _id: String(raw.id ?? ''), ...raw } as Underpass;
@@ -12,6 +22,7 @@ export function useUnderpasses() {
     queryFn: () =>
       api.get('/api/underpasses').then((r) => (r.data.data as Record<string, unknown>[]).map(mapUnderpass)),
     refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }
 
@@ -32,6 +43,25 @@ export function useUnderpassHistory(id: string, page = 1, limit = 50) {
         .get(`/api/underpasses/${id}/history`, { params: { page, limit } })
         .then((r) => r.data as PaginatedResponse<UnderpassHistory>),
     enabled: !!id,
+  });
+}
+
+export function useUnderpassChartData(id: string, startDate?: string, endDate?: string) {
+  return useQuery({
+    queryKey: ['underpass-chart', id, startDate, endDate],
+    queryFn: () =>
+      api.get(`/api/underpasses/${id}/chart-data`, { params: { start_date: startDate, end_date: endDate } })
+        .then((r) => r.data.data),
+    enabled: !!id,
+  });
+}
+
+export function useErrorHistory(page = 1, limit = 50, filters?: Record<string, string>) {
+  return useQuery({
+    queryKey: ['error-history', page, limit, filters],
+    queryFn: () =>
+      api.get('/api/underpasses/error-history/list', { params: { page, limit, ...filters } })
+        .then((r) => r.data as PaginatedResponse<Record<string, unknown>>),
   });
 }
 
@@ -67,5 +97,237 @@ export function useChangeBarrier() {
   return useMutation({
     mutationFn: (data: { underpass_id: number; device_id: number; action: 'up' | 'down' }) =>
       api.post('/change-barrier', data),
+  });
+}
+
+export function useZones() {
+  return useQuery({
+    queryKey: ['zones'],
+    queryFn: () => api.get('/api/zones').then((r) => r.data.data as Zone[]),
+  });
+}
+
+export function useZone(id: number) {
+  return useQuery({
+    queryKey: ['zone', id],
+    queryFn: () => api.get(`/api/zones/${id}`).then((r) => r.data.data as Zone),
+    enabled: !!id,
+  });
+}
+
+export function useCreateZone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { name: string }) => api.post('/api/zones', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['zones'] }),
+  });
+}
+
+export function useUpdateZone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: { name: string } }) =>
+      api.put(`/api/zones/${id}`, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['zones'] });
+      qc.invalidateQueries({ queryKey: ['zone'] });
+    },
+  });
+}
+
+export function useDeleteZone() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete(`/api/zones/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['zones'] }),
+  });
+}
+
+export function useWards() {
+  return useQuery({
+    queryKey: ['wards'],
+    queryFn: () => api.get('/api/wards').then((r) => r.data.data as Ward[]),
+  });
+}
+
+export function useWardsByZone(zoneId: number) {
+  return useQuery({
+    queryKey: ['wards', 'by-zone', zoneId],
+    queryFn: () => api.get(`/api/wards/by-zone/${zoneId}`).then((r) => r.data.data as Ward[]),
+    enabled: !!zoneId,
+  });
+}
+
+export function useWard(id: number) {
+  return useQuery({
+    queryKey: ['ward', id],
+    queryFn: () => api.get(`/api/wards/${id}`).then((r) => r.data.data as Ward),
+    enabled: !!id,
+  });
+}
+
+export function useCreateWard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { zones_id: number; name: string }) => api.post('/api/wards', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['wards'] }),
+  });
+}
+
+export function useUpdateWard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: { zones_id: number; name: string } }) =>
+      api.put(`/api/wards/${id}`, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['wards'] });
+      qc.invalidateQueries({ queryKey: ['ward'] });
+    },
+  });
+}
+
+export function useDeleteWard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete(`/api/wards/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['wards'] }),
+  });
+}
+
+export function useUsers(role?: string) {
+  return useQuery({
+    queryKey: ['users', role],
+    queryFn: () =>
+      api.get('/api/users', { params: { role, limit: 100 } }).then((r) => r.data as PaginatedResponse<AdminUser>),
+  });
+}
+
+export function useUser(id: number) {
+  return useQuery({
+    queryKey: ['user', id],
+    queryFn: () => api.get(`/api/users/${id}`).then((r) => r.data.data as AdminUser),
+    enabled: !!id,
+  });
+}
+
+export function useUnderpassList() {
+  return useQuery({
+    queryKey: ['underpass-list'],
+    queryFn: () =>
+      api.get('/api/users/underpass-list').then((r) => r.data.data as { id: number; underpass_name: string }[]),
+  });
+}
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Record<string, unknown>) => api.post('/api/users', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: Record<string, unknown> }) =>
+      api.put(`/api/users/${id}`, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      qc.invalidateQueries({ queryKey: ['user'] });
+    },
+  });
+}
+
+export function useDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete(`/api/users/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useToggleUserActive() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.post(`/api/users/${id}/toggle-active`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
+  });
+}
+
+export function useMacBinding() {
+  return useQuery({
+    queryKey: ['mac-binding'],
+    queryFn: () => api.get('/api/mac-binding').then((r) => r.data.data as MacBindingData),
+  });
+}
+
+export function useBindMac() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { underpass_ids: number[]; mac_id: string }) => api.post('/api/mac-binding/bind', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['mac-binding'] }),
+  });
+}
+
+export function useRemoveMacBinding() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { underpass_id?: number; mac_id?: string }) => api.post('/api/mac-binding/remove', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['mac-binding'] }),
+  });
+}
+
+export function useDeleteMacDevice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete(`/api/mac-binding/macdevice/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['mac-binding'] }),
+  });
+}
+
+export function useOtaData() {
+  return useQuery({
+    queryKey: ['ota'],
+    queryFn: () => api.get('/api/ota').then((r) => r.data.data as OtaData),
+  });
+}
+
+export function useUploadOta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (formData: FormData) => api.post('/api/ota/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ota'] }),
+  });
+}
+
+export function useResetOta() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.post(`/api/ota/reset/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['ota'] }),
+  });
+}
+
+export function useProfile() {
+  return useQuery({
+    queryKey: ['profile'],
+    queryFn: () => api.get('/api/profile').then((r) => r.data.data),
+  });
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Record<string, unknown>) => api.put('/api/profile', data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['profile'] }),
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (data: { current_password: string; new_password: string }) =>
+      api.post('/api/profile/change-password', data),
   });
 }

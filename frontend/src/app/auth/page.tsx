@@ -37,7 +37,7 @@ export default function AuthPage() {
     try {
       await login(email, password, rememberMe);
       toast.success('Login successful');
-      router.push('/');
+      window.location.href = '/';
     } catch {
       toast.error('Invalid email or password');
     } finally {

@@ -163,6 +163,7 @@ model UnderpassUser {
   user_id      Int
 
   underpass Underpass @relation(fields: [underpass_id], references: [id])
+  user      User      @relation(fields: [user_id], references: [id])
 
   @@map("underpass_user")
 }
@@ -188,6 +189,7 @@ model User {
   updated_at         DateTime  @updatedAt
 
   underpass Underpass? @relation(fields: [underpass_id], references: [id])
+  underpassUsers UnderpassUser[]
 
   @@index([email])
   @@index([mobile_no])

@@ -42,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string, rememberMe = false) => {
     const res = await api.post('/api/login', { email, password });
-    const { token: newToken, user: userData } = res.data;
+    const { token: newToken, user: userData } = res.data.data;
     setToken(newToken);
     setUser(userData);
     if (rememberMe) {

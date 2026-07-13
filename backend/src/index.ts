@@ -9,6 +9,12 @@ import authRoutes from './routes/auth';
 import iotRoutes from './routes/iot';
 import barrierRoutes from './routes/barrier';
 import underpassRoutes from './routes/underpasses';
+import zoneRoutes from './routes/zones';
+import wardRoutes from './routes/wards';
+import userMgmtRoutes from './routes/users';
+import macBindingRoutes from './routes/mac-binding';
+import otaRoutes from './routes/ota';
+import profileRoutes from './routes/profile';
 import { checkUnderpassStatuses } from './services/underpassStatus';
 import { errorHandler } from './middleware/errorHandler';
 
@@ -18,8 +24,24 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-app.use((req, _res, next) => {
+app.use((req, res, next) => {
+  const start = Date.now();
   logger.debug({ method: req.method, url: req.url }, 'incoming request');
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    if (duration > 5000) {
+      logger.warn(
+        {
+          method: req.method,
+          url: req.originalUrl,
+          query: req.query,
+          status: res.statusCode,
+          durationMs: duration,
+        },
+        `slow request (${duration}ms)`
+      );
+    }
+  });
   next();
 });
 
@@ -42,6 +64,12 @@ app.use('/api', authRoutes);
 app.use('/', iotRoutes);
 app.use('/', barrierRoutes);
 app.use('/api/underpasses', underpassRoutes);
+app.use('/api/zones', zoneRoutes);
+app.use('/api/wards', wardRoutes);
+app.use('/api/users', userMgmtRoutes);
+app.use('/api/mac-binding', macBindingRoutes);
+app.use('/api/ota', otaRoutes);
+app.use('/api/profile', profileRoutes);
 
 app.use(errorHandler);
 
