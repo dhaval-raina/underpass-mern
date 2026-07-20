@@ -68,13 +68,26 @@ export interface Underpass {
   rtsp_url?: string;
   manual_barrier_sms?: string;
   slaves?: BarrierSlave[];
+  cameras?: Camera[];
+  ota_updated_at?: string;
+  submersible_updated_at?: string;
+  lidar_updated_at?: string;
+  calibrate_data?: number | string;
+  lidar_calibrate_data?: number | string;
   created_at: string;
   updated_at: string;
 }
 
+export interface Camera {
+  id: number;
+  underpass_id: number;
+  label: string;
+  rtsp_url: string;
+}
+
 export interface UnderpassHistory {
-  _id: string;
-  u_id: string;
+  id: number;
+  u_id: number;
   percentage?: number;
   barrier_status?: string;
   lidar_distance?: number;

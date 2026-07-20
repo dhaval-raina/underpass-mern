@@ -6,13 +6,14 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Eye, Pencil } from 'lucide-react';
+import { isUnderpassClosed } from '@/lib/barrier';
 
 export const columns: ColumnDef<Underpass>[] = [
   {
     accessorKey: 'underpass_name',
     header: 'Name',
     cell: ({ row }) => (
-      <Link href={`/${row.original._id}`} className="font-medium hover:underline">
+      <Link href={`/underpasses/${row.original._id}`} className="font-medium hover:underline">
         {row.original.underpass_name || 'Unnamed'}
       </Link>
     ),
@@ -43,7 +44,7 @@ export const columns: ColumnDef<Underpass>[] = [
     header: 'Barrier',
     cell: ({ row }) => {
       const status = row.original.barrier_status_display || row.original.barrier_status || 'Unknown';
-      const isClosed = status.toLowerCase() === 'closed';
+      const isClosed = isUnderpassClosed(row.original.barrier_status, row.original.slaves);
       return <Badge variant={isClosed ? 'destructive' : 'secondary'}>{status}</Badge>;
     },
   },
@@ -60,7 +61,7 @@ export const columns: ColumnDef<Underpass>[] = [
     id: 'actions',
     cell: ({ row }) => (
       <div className="flex gap-1">
-        <Link href={`/${row.original._id}`}>
+        <Link href={`/underpasses/${row.original._id}`}>
           <Button variant="ghost" size="icon"><Eye className="h-4 w-4" /></Button>
         </Link>
         <Link href={`/underpasses/${row.original._id}/edit`}>

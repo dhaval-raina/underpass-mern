@@ -82,10 +82,15 @@ async function enrichUnderpass(u: any, role?: string) {
   if (u.ward_id !== null) {
     ward = await prisma.ward.findUnique({ where: { id: u.ward_id }, select: { name: true } });
   }
+  const cameras = await prisma.camera.findMany({
+    where: { underpass_id: u.id },
+    select: { id: true, label: true, rtsp_url: true },
+  });
   return {
     ...u,
     zones_id: u.zones_id !== null ? { _id: u.zones_id, name: zone?.name ?? null } : null,
     ward_id: u.ward_id !== null ? { _id: u.ward_id, name: ward?.name ?? null } : null,
+    cameras,
     barrier_status_display: getRoleBasedBarrierStatus(
       u.barrier_status,
       u.slaves as any,
@@ -210,13 +215,19 @@ router.get(
         orderBy: { created_at: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
+        include: { underpass: { select: { height: true } } },
       }),
       prisma.underpassHistory.count({ where }),
     ]);
 
     const enhanced = data.map((h) => ({
       ...h,
-      water_level: computeWaterLevel(h.lidar_distance ?? undefined, undefined, h.submersible_value ?? undefined),
+      water_level: computeWaterLevel(
+        h.underpass?.height ?? undefined,
+        h.lidar_distance ?? undefined,
+        h.submersible_value ?? undefined
+      ),
+      underpass: undefined,
     }));
 
     sendPaginated(res, enhanced, { page, limit, total, pages: Math.ceil(total / limit) });
@@ -244,7 +255,7 @@ router.get(
         orderBy: { created_at: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
-        include: { underpass: { select: { underpass_name: true, device_id: true } } },
+        include: { underpass: { select: { underpass_name: true, device_id: true, height: true } } },
       }),
       prisma.underpassHistory.count({ where }),
     ]);
@@ -253,7 +264,11 @@ router.get(
       ...h,
       underpass_name: h.underpass?.underpass_name,
       device_id: h.underpass?.device_id,
-      water_level: computeWaterLevel(h.lidar_distance ?? undefined, undefined, h.submersible_value ?? undefined),
+      water_level: computeWaterLevel(
+        h.underpass?.height ?? undefined,
+        h.lidar_distance ?? undefined,
+        h.submersible_value ?? undefined
+      ),
       underpass: undefined,
     }));
 

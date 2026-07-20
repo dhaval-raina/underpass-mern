@@ -15,10 +15,14 @@ import userMgmtRoutes from './routes/users';
 import macBindingRoutes from './routes/mac-binding';
 import otaRoutes from './routes/ota';
 import profileRoutes from './routes/profile';
+import streamRoutes from './routes/stream';
+import path from 'path';
 import { checkUnderpassStatuses } from './services/underpassStatus';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
+
+app.use('/streams', express.static(path.join(process.cwd(), 'public', 'streams')));
 
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
@@ -70,6 +74,7 @@ app.use('/api/users', userMgmtRoutes);
 app.use('/api/mac-binding', macBindingRoutes);
 app.use('/api/ota', otaRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/stream', streamRoutes);
 
 app.use(errorHandler);
 

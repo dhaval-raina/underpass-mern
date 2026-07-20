@@ -21,40 +21,69 @@ import {
   Link2,
   Upload,
   User,
+  Grid3x3,
+  LocateFixed,
 } from 'lucide-react';
 import { useState, useCallback } from 'react';
 
-const navItems = [
+interface NavChild {
+  href: string;
+  label: string;
+  icon: any;
+}
+
+interface NavGroup {
+  label: string;
+  icon: any;
+  children: NavChild[];
+}
+
+interface NavLink {
+  href: string;
+  label: string;
+  icon: any;
+}
+
+type NavItem = NavLink | NavGroup | 'divider';
+
+function isNavGroup(item: NavItem): item is NavGroup {
+  return typeof item === 'object' && 'children' in item && Array.isArray((item as NavGroup).children);
+}
+
+function isNavLink(item: NavItem): item is NavLink {
+  return typeof item === 'object' && 'href' in item;
+}
+
+function isChildActive(pathname: string, children: NavChild[]): boolean {
+  return children.some((c) => pathname === c.href || pathname.startsWith(c.href + '/'));
+}
+
+function isActive(href: string, pathname: string): boolean {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(href + '/');
+}
+
+const navItems: NavItem[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/map', label: 'Map View', icon: MapPin },
   { href: '/underpasses', label: 'Underpasses', icon: TrafficCone },
+  'divider',
   { href: '/history', label: 'History', icon: History },
   { href: '/error-history', label: 'Error History', icon: AlertCircle },
+  'divider',
   { href: '/mac-binding', label: 'MAC Binding', icon: Link2 },
   { href: '/ota-update', label: 'OTA Update', icon: Upload },
   {
     label: 'Masters',
     icon: Layers,
     children: [
-      { href: '/zones', label: 'Zone', icon: MapPin },
-      { href: '/wards', label: 'Ward', icon: MapPin },
+      { href: '/zones', label: 'Zone', icon: Grid3x3 },
+      { href: '/wards', label: 'Ward', icon: LocateFixed },
     ],
   },
+  'divider',
   { href: '/users', label: 'Users', icon: Users },
-  { href: '/profile', label: 'Profile', icon: User },
 ];
-
-interface NavChild { href: string; label: string; icon: any; }
-interface NavGroup { label: string; icon: any; children: NavChild[]; }
-interface NavLink { href: string; label: string; icon: any; }
-type NavItem = NavLink | NavGroup;
-
-function isNavGroup(item: NavItem): item is NavGroup {
-  return 'children' in item && Array.isArray((item as NavGroup).children);
-}
-
-function isChildActive(pathname: string, children: NavChild[]): boolean {
-  return children.some((c) => pathname === c.href || pathname.startsWith(c.href + '/'));
-}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -82,83 +111,138 @@ export function Sidebar() {
     localStorage.setItem('sidebar-collapsed', String(next));
   };
 
+  function renderNavLink(item: NavLink) {
+    const Icon = item.icon;
+    const active = isActive(item.href, pathname);
+
+    return (
+      <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}>
+        <Button
+          variant="ghost"
+          title={collapsed ? item.label : undefined}
+          className={cn(
+            'relative w-full justify-start gap-3 overflow-hidden',
+            collapsed && 'justify-center px-2',
+            active
+              ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+              : 'text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
+          )}
+        >
+          {active && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-0.5 rounded-r-full bg-sidebar-primary" />
+          )}
+          <Icon className={cn('h-4 w-4 shrink-0', active && 'text-sidebar-primary')} />
+          {!collapsed && <span>{item.label}</span>}
+        </Button>
+      </Link>
+    );
+  }
+
+  function renderNavGroup(item: NavGroup) {
+    const Icon = item.icon;
+    const open = openSections[item.label] ?? false;
+    const groupActive = isChildActive(pathname, item.children);
+
+    return (
+      <div key={item.label}>
+        <Button
+          variant="ghost"
+          title={collapsed ? item.label : undefined}
+          className={cn(
+            'relative w-full justify-start gap-3 overflow-hidden',
+            collapsed && 'justify-center px-2',
+            groupActive
+              ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+              : 'text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
+          )}
+          onClick={() => { if (!collapsed) toggleSection(item.label); }}
+        >
+          {groupActive && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-0.5 rounded-r-full bg-sidebar-primary" />
+          )}
+          <Icon className={cn('h-4 w-4 shrink-0', groupActive && 'text-sidebar-primary')} />
+          {!collapsed && (
+            <>
+              <span className="flex-1 text-left">{item.label}</span>
+              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', open && 'rotate-180')} />
+            </>
+          )}
+        </Button>
+        {(!collapsed && open) && (
+          <div className="ml-3 mt-1 space-y-0.5 border-l border-sidebar-border pl-2">
+            {item.children.map((child) => {
+              const ChildIcon = child.icon;
+              const childActive = isActive(child.href, pathname);
+              return (
+                <Link key={child.href} href={child.href} onClick={() => setMobileOpen(false)}>
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      'relative w-full justify-start gap-3 overflow-hidden',
+                      childActive
+                        ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                        : 'text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
+                    )}
+                  >
+                    {childActive && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-r-full bg-sidebar-primary" />
+                    )}
+                    <ChildIcon className={cn('h-3.5 w-3.5 shrink-0', childActive && 'text-sidebar-primary')} />
+                    <span className="text-sm">{child.label}</span>
+                  </Button>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const sidebarContent = (
     <>
-      <div className="flex items-center justify-between p-4 border-b border-border">
-        {!collapsed && (
-          <h1 className="font-bold text-lg text-foreground">Underpass</h1>
-        )}
-        <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="h-8 w-8 hidden md:inline-flex">
-          <ChevronLeft className={cn('h-4 w-4 transition-transform', collapsed && 'rotate-180')} />
+      <div className="flex items-center justify-between px-4 h-14 border-b border-sidebar-border shrink-0">
+        <div className={cn('flex items-center gap-2.5 overflow-hidden', collapsed && 'justify-center w-full')}>
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground text-xs font-bold shrink-0">
+            U
+          </div>
+          {!collapsed && (
+            <span className="font-semibold tracking-widest text-sm text-sidebar-foreground">
+              UNDERPASS
+            </span>
+          )}
+        </div>
+        <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="h-7 w-7 hidden md:inline-flex shrink-0 text-sidebar-foreground/50 hover:text-sidebar-foreground">
+          <ChevronLeft className={cn('h-3.5 w-3.5 transition-transform duration-200', collapsed && 'rotate-180')} />
         </Button>
-        <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} className="h-8 w-8 md:hidden">
+        <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} className="h-7 w-7 md:hidden shrink-0">
           <X className="h-4 w-4" />
         </Button>
       </div>
-      <nav className="flex-1 p-2 space-y-1">
-        {navItems.map((item) => {
-          if (isNavGroup(item)) {
-            const Icon = item.icon;
-            const open = openSections[item.label] ?? false;
-            return (
-              <div key={item.label}>
-                <Button
-                  variant="ghost"
-                  className={cn('w-full justify-start gap-3', collapsed && 'justify-center px-2')}
-                  onClick={() => { if (!collapsed) toggleSection(item.label); }}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {!collapsed && (
-                    <>
-                      <span className="flex-1 text-left">{item.label}</span>
-                      <ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
-                    </>
-                  )}
-                </Button>
-                {(!collapsed && open) && (
-                  <div className="ml-2 mt-1 space-y-1">
-                    {item.children.map((child) => {
-                      const ChildIcon = child.icon;
-                      const active = pathname === child.href || pathname.startsWith(child.href + '/');
-                      return (
-                        <Link key={child.href} href={child.href} onClick={() => setMobileOpen(false)}>
-                          <Button
-                            variant={active ? 'secondary' : 'ghost'}
-                            className="w-full justify-start gap-3 pl-8"
-                          >
-                            <ChildIcon className="h-4 w-4 shrink-0" />
-                            <span>{child.label}</span>
-                          </Button>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
+
+      <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
+        {navItems.map((item, i) => {
+          if (item === 'divider') {
+            return <div key={'divider-' + i} className="my-2 mx-3 h-px bg-sidebar-border/60" />;
           }
-          const Icon = item.icon;
-          const active = pathname === item.href || pathname.startsWith(item.href + '/');
-          return (
-            <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}>
-              <Button
-                variant={active ? 'secondary' : 'ghost'}
-                className={cn('w-full justify-start gap-3', collapsed && 'justify-center px-2')}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>{item.label}</span>}
-              </Button>
-            </Link>
-          );
+          if (isNavGroup(item)) return renderNavGroup(item);
+          if (isNavLink(item)) return renderNavLink(item);
+          return null;
         })}
       </nav>
-      <div className="p-2 border-t border-border">
+
+      <div className="p-2 border-t border-sidebar-border shrink-0 space-y-0.5">
+        {renderNavLink({ href: '/profile', label: 'Profile', icon: User })}
         <Button
           variant="ghost"
-          className={cn('w-full justify-start gap-3', collapsed && 'justify-center px-2')}
+          title={collapsed ? 'Logout' : undefined}
+          className={cn(
+            'w-full justify-start gap-3 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60',
+            collapsed && 'justify-center px-2'
+          )}
           onClick={logout}
         >
-          <LogOut className="h-4 w-4" />
+          <LogOut className="h-4 w-4 shrink-0" />
           {!collapsed && <span>Logout</span>}
         </Button>
       </div>
@@ -177,7 +261,7 @@ export function Sidebar() {
 
       <aside
         className={cn(
-          'bg-sidebar border-r border-border h-screen flex flex-col transition-all duration-300 shrink-0',
+          'bg-sidebar border-r border-sidebar-border h-screen flex flex-col transition-all duration-300 shrink-0',
           collapsed ? 'w-16' : 'w-60',
           'max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 max-md:shadow-xl',
           mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full'

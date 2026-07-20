@@ -49,7 +49,7 @@ export default function EditUnderpassPage() {
     try {
       await update.mutateAsync({ id, data: form });
       toast.success('Underpass updated');
-      router.push(`/${id}`);
+      router.push(`/underpasses/${id}`);
     } catch {
       toast.error('Failed to update underpass');
     }
@@ -67,7 +67,7 @@ export default function EditUnderpassPage() {
   return (
     <div className="space-y-6 max-w-2xl">
       <div className="flex items-center gap-4">
-        <Link href={`/${id}`}>
+        <Link href={`/underpasses/${id}`}>
           <Button variant="outline" size="icon"><ArrowLeft className="h-4 w-4" /></Button>
         </Link>
         <h1 className="text-2xl font-bold">Edit Underpass</h1>
@@ -112,7 +112,7 @@ export default function EditUnderpassPage() {
               <Input id="description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </div>
             <div className="flex gap-2 justify-end">
-              <Link href={`/${id}`}><Button type="button" variant="outline">Cancel</Button></Link>
+              <Link href={`/underpasses/${id}`}><Button type="button" variant="outline">Cancel</Button></Link>
               <Button type="submit" disabled={update.isPending}>
                 {update.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Save

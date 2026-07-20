@@ -35,12 +35,20 @@ export function useUnderpass(id: string) {
   });
 }
 
-export function useUnderpassHistory(id: string, page = 1, limit = 50) {
+export function useUnderpassHistory(
+  id: string,
+  page = 1,
+  limit = 50,
+  startDate?: string,
+  endDate?: string
+) {
   return useQuery({
-    queryKey: ['underpass-history', id, page, limit],
+    queryKey: ['underpass-history', id, page, limit, startDate, endDate],
     queryFn: () =>
       api
-        .get(`/api/underpasses/${id}/history`, { params: { page, limit } })
+        .get(`/api/underpasses/${id}/history`, {
+          params: { page, limit, start_date: startDate, end_date: endDate },
+        })
         .then((r) => r.data as PaginatedResponse<UnderpassHistory>),
     enabled: !!id,
   });
@@ -329,5 +337,50 @@ export function useChangePassword() {
   return useMutation({
     mutationFn: (data: { current_password: string; new_password: string }) =>
       api.post('/api/profile/change-password', data),
+  });
+}
+
+export function useCalibrate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { underpass_id: number; action: 'set' | 'reset' }) =>
+      api.post('/api/ota/calibrate', data),
+    onSuccess: (_, variables) => {
+      qc.invalidateQueries({ queryKey: ['underpass', String(variables.underpass_id)] });
+      qc.invalidateQueries({ queryKey: ['underpasses'] });
+    },
+  });
+}
+
+export function useLidarCalibrate() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { underpass_id: number; action: 'set' | 'reset' }) =>
+      api.post('/api/ota/lidar-calibrate', data),
+    onSuccess: (_, variables) => {
+      qc.invalidateQueries({ queryKey: ['underpass', String(variables.underpass_id)] });
+      qc.invalidateQueries({ queryKey: ['underpasses'] });
+    },
+  });
+}
+
+export function useStartStream() {
+  return useMutation({
+    mutationFn: (data: { cameraId: number; userpassId: number }) =>
+      api.post('/api/stream/start', data).then((r) => r.data as { success: boolean; stream_url: string }),
+  });
+}
+
+export function useStopStream() {
+  return useMutation({
+    mutationFn: (data: { cameraId?: number; userpassId: number; cameraIds?: number[] }) =>
+      api.post('/api/stream/stop', data).then((r) => r.data),
+  });
+}
+
+export function useStreamHeartbeat() {
+  return useMutation({
+    mutationFn: (data: { cameraId: number; userpassId: number }) =>
+      api.post('/api/stream/heartbeat', data).then((r) => r.data),
   });
 }

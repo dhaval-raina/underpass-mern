@@ -18,6 +18,7 @@ vi.mock('../config/db', () => ({
     zones: { findMany: vi.fn(), findUnique: vi.fn() },
     ward: { findMany: vi.fn(), findUnique: vi.fn() },
     underpassHistory: { findMany: vi.fn(), count: vi.fn() },
+    camera: { findMany: vi.fn() },
   },
 }));
 
@@ -69,6 +70,7 @@ describe('GET /api/underpasses/:id', () => {
       id: 1, underpass_name: 'Test', deleted_at: null, zones_id: null, ward_id: null,
       barrier_status: null, slaves: null, underpass_status: 1,
     } as any);
+    vi.mocked(prisma.camera.findMany).mockResolvedValue([]);
     const res = await request(app).get('/api/underpasses/1');
     expect(res.status).toBe(200);
     expect(res.body.data.id).toBe(1);
@@ -101,5 +103,32 @@ describe('GET /api/underpasses/:id/history', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual([]);
     expect(res.body.pagination.total).toBe(0);
+  });
+
+  it('returns paginated history with correct computed water level', async () => {
+    vi.mocked(prisma.underpassHistory.findMany).mockResolvedValue([
+      {
+        id: 1,
+        u_id: 1,
+        percentage: 50,
+        barrier_status: '1',
+        lidar_distance: 30,
+        submersible_value: 30,
+        version: 1,
+        action: null,
+        water_status: 'Normal',
+        slaves: null,
+        incoming_json: null,
+        deleted_at: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        underpass: { height: '100' },
+      } as any,
+    ]);
+    vi.mocked(prisma.underpassHistory.count).mockResolvedValue(1);
+
+    const res = await request(app).get('/api/underpasses/1/history');
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].water_level).toBe(70); // height (100) - lidar_distance (30) = 70
   });
 });
