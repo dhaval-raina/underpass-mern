@@ -12,9 +12,6 @@ import {
   useResetOta,
   useCalibrate,
   useLidarCalibrate,
-  useStartStream,
-  useStopStream,
-  useStreamHeartbeat,
 } from '@/hooks/use-underpasses';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -43,7 +40,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { UnderpassHistory } from '@/types';
 import { format, subDays, addDays, parse } from 'date-fns';
 import { isUnderpassClosed, isStatusClosed } from '@/lib/barrier';
-import Hls from 'hls.js';
+import VideoPlayer from '@/components/video/video-player';
 import {
   AreaChart,
   Area,
@@ -165,120 +162,7 @@ export default function UnderpassDetailPage() {
   const calibrate = useCalibrate();
   const lidarCalibrate = useLidarCalibrate();
 
-  // Tab 6: Video Streaming States & Mutations
-  const [selectedCameraId, setSelectedCameraId] = useState<string>('');
-  const [streamUrl, setStreamUrl] = useState<string>('');
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [streamStatus, setStreamStatus] = useState('Not started');
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  const startStream = useStartStream();
-  const stopStream = useStopStream();
-  const sendHeartbeat = useStreamHeartbeat();
-
-  // Initialize selected camera id
-  useEffect(() => {
-    if (underpass?.cameras && underpass.cameras.length > 0 && !selectedCameraId) {
-      setSelectedCameraId(String(underpass.cameras[0].id));
-    }
-  }, [underpass, selectedCameraId]);
-
-  // RTSP Video Player HLS attachment
-  useEffect(() => {
-    if (!streamUrl || !videoRef.current) return;
-
-    const video = videoRef.current;
-    let hls: Hls | null = null;
-
-    setStreamStatus('Loading stream...');
-
-    const fullUrl = streamUrl.startsWith('http') ? streamUrl : `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}${streamUrl}`;
-
-    if (Hls.isSupported()) {
-      hls = new Hls();
-      hls.loadSource(fullUrl);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        setStreamStatus('Playing');
-        video.play().catch((err) => console.log('HLS play error:', err));
-      });
-      hls.on(Hls.Events.ERROR, (_, data) => {
-        if (data.fatal) {
-          console.error(`Fatal HLS error: ${data.type}`);
-          setStreamStatus('Error loading stream');
-        }
-      });
-    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = fullUrl;
-      video.addEventListener('loadedmetadata', () => {
-        setStreamStatus('Playing');
-        video.play().catch((err) => console.log('Video play error:', err));
-      });
-    }
-
-    return () => {
-      if (hls) {
-        hls.destroy();
-      }
-    };
-  }, [streamUrl]);
-
-  // Video heartbeat interval
-  useEffect(() => {
-    if (!isStreaming || !selectedCameraId) return;
-
-    const interval = setInterval(() => {
-      sendHeartbeat.mutate({
-        cameraId: Number(selectedCameraId),
-        userpassId: Number(id),
-      });
-    }, 10000);
-
-    return () => clearInterval(interval);
-  }, [isStreaming, selectedCameraId, id, sendHeartbeat]);
-
-  const handleStartStream = async () => {
-    if (!selectedCameraId) {
-      toast.error('No camera selected');
-      return;
-    }
-    setStreamStatus('Starting stream...');
-    try {
-      const res = await startStream.mutateAsync({
-        cameraId: Number(selectedCameraId),
-        userpassId: Number(id),
-      });
-      if (res.success && res.stream_url) {
-        setStreamUrl(res.stream_url);
-        setIsStreaming(true);
-        toast.success('Stream started');
-      } else {
-        setStreamStatus('Failed to start stream');
-        toast.error('Failed to start stream process');
-      }
-    } catch {
-      setStreamStatus('Failed to start stream');
-      toast.error('Failed to request stream');
-    }
-  };
-
-  const handleStopStream = async () => {
-    setIsStreaming(false);
-    setStreamUrl('');
-    setStreamStatus('Stopped');
-    if (videoRef.current) {
-      videoRef.current.src = '';
-    }
-    try {
-      await stopStream.mutateAsync({
-        cameraId: Number(selectedCameraId),
-        userpassId: Number(id),
-      });
-      toast.success('Stream stopped');
-    } catch {
-      toast.error('Failed to notify stop stream');
-    }
-  };
+  // Tab 6: Video Streaming — handled by VideoPlayer component
 
   const handleBarrierAction = async (action: 'up' | 'down') => {
     try {
@@ -1096,58 +980,11 @@ export default function UnderpassDetailPage() {
           {/* Tab 6: Video Streaming */}
           {activeTab === 'video' && (
             <Card>
-              <CardContent className="pt-6 space-y-4">
-                <div className="flex flex-col sm:flex-row gap-4 items-center">
-                  <div className="flex-1 w-full space-y-1.5">
-                    <Label htmlFor="camera-select">Select Camera</Label>
-                    <select
-                      id="camera-select"
-                      className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                      value={selectedCameraId}
-                      onChange={(e) => setSelectedCameraId(e.target.value)}
-                    >
-                      {underpass.cameras && underpass.cameras.length > 0 ? (
-                        underpass.cameras.map((cam: any) => (
-                          <option key={cam.id} value={cam.id}>
-                            {cam.label}
-                          </option>
-                        ))
-                      ) : (
-                        <option value="">No cameras available</option>
-                      )}
-                    </select>
-                  </div>
-                  <div className="flex gap-4 w-full sm:w-auto pt-5">
-                    <Button
-                      onClick={handleStartStream}
-                      disabled={isStreaming || startStream.isPending}
-                      className="bg-blue-600 hover:bg-blue-700 text-white flex-1 sm:flex-initial"
-                    >
-                      Start Stream
-                    </Button>
-                    <Button
-                      onClick={handleStopStream}
-                      disabled={!isStreaming || stopStream.isPending}
-                      variant="destructive"
-                      className="flex-1 sm:flex-initial"
-                    >
-                      Stop Stream
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="relative aspect-video bg-black rounded-lg overflow-hidden border border-border">
-                  <video ref={videoRef} controls autoPlay className="w-full h-full" />
-                  {startStream.isPending && (
-                    <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/75 text-white gap-2">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white" />
-                      <span className="text-sm">Starting stream...</span>
-                    </div>
-                  )}
-                </div>
-                <div className="text-xs text-muted-foreground mt-2">
-                  Stream Status: <strong className="text-foreground">{streamStatus}</strong>
-                </div>
+              <CardContent className="pt-6">
+                <VideoPlayer
+                  cameras={underpass.cameras || []}
+                  underpassId={Number(id)}
+                />
               </CardContent>
             </Card>
           )}

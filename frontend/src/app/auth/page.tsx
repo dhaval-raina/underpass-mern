@@ -48,8 +48,8 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
       {/* Brand Panel */}
-      <div className="relative flex items-center justify-center bg-[#1E1B4B] px-8 py-16 lg:w-1/2 lg:px-16 overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.04] pointer-events-none">
+      <div className="relative flex items-center justify-center bg-[#1E1B4B] px-6 py-8 lg:w-1/2 lg:px-16 lg:py-16 overflow-hidden">
+        <div className="absolute inset-0 opacity-[0.04] pointer-events-none hidden lg:block">
           <div className="absolute top-16 left-16 w-72 h-72 border-2 border-white rounded-xl" />
           <div className="absolute bottom-20 right-16 w-56 h-56 border-2 border-white" />
           <div className="absolute top-1/3 right-1/3 w-40 h-40 bg-[#6366F1] rounded-lg" />
@@ -64,13 +64,13 @@ export default function AuthPage() {
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#6366F1]">
                 <TrafficCone className="h-7 w-7 text-white" />
               </div>
-              <span className="text-3xl font-bold text-white tracking-tight">Underpass</span>
+              <span className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Underpass</span>
             </div>
-            <p className="text-center lg:text-left text-[#818CF8] text-lg leading-relaxed max-w-sm">
+            <p className="text-center lg:text-left text-[#818CF8] text-sm lg:text-lg leading-relaxed max-w-sm">
               Smart barrier monitoring &amp; control system for modern infrastructure management
             </p>
 
-            <div className="mt-10 space-y-4 w-full max-w-xs">
+            <div className="mt-10 space-y-4 w-full max-w-xs hidden lg:block">
               {[
                 { label: 'Real-time barrier monitoring', desc: 'Live status updates & alerts' },
                 { label: 'Automated access control', desc: 'Role-based permission management' },
@@ -94,13 +94,7 @@ export default function AuthPage() {
       {/* Form Panel */}
       <div className="flex flex-1 items-center justify-center bg-[#F5F3FF] px-4 py-12 sm:px-8">
         <div className="w-full max-w-sm">
-          <div className="mb-10 text-center">
-            <div className="mb-6 flex items-center justify-center gap-2 lg:hidden">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#6366F1]">
-                <TrafficCone className="h-5 w-5 text-white" />
-              </div>
-              <span className="text-xl font-bold text-[#1E1B4B]">Underpass</span>
-            </div>
+          <div className="mb-8 lg:mb-10 text-center">
             <h1 className="text-2xl font-bold tracking-tight text-[#1E1B4B]">Welcome back</h1>
             <p className="mt-1.5 text-[#6366F1]">Sign in to your account to continue</p>
           </div>

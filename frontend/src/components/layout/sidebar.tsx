@@ -201,13 +201,13 @@ export function Sidebar() {
 
   const sidebarContent = (
     <>
-      <div className="flex items-center justify-between px-4 h-14 border-b border-sidebar-border shrink-0">
-        <div className={cn('flex items-center gap-2.5 overflow-hidden', collapsed && 'justify-center w-full')}>
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground text-xs font-bold shrink-0">
+      <div className="flex items-center justify-between px-4 h-14 border-b border-sidebar-border shrink-0 bg-sidebar/50">
+        <div className={cn('flex items-center gap-3 overflow-hidden', collapsed && 'justify-center w-full')}>
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-sky-400 text-white text-xs font-black shadow-sm shrink-0">
             U
           </div>
           {!collapsed && (
-            <span className="font-semibold tracking-widest text-sm text-sidebar-foreground">
+            <span className="font-bold tracking-wider text-sm bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
               UNDERPASS
             </span>
           )}

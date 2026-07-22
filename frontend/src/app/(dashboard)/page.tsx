@@ -40,40 +40,40 @@ export default function DashboardPage() {
       title: 'Total Underpass devices',
       value: totalUnderpasses,
       icon: TrafficCone,
-      color: 'text-blue-600',
-      bg: 'bg-blue-100',
+      color: 'text-indigo-600 dark:text-indigo-400',
+      bg: 'bg-indigo-500/10 border border-indigo-500/20',
     },
     {
       title: 'Open Underpass devices',
       value: openCount,
       icon: Wifi,
-      color: 'text-green-600',
-      bg: 'bg-green-100',
+      color: 'text-emerald-600 dark:text-emerald-400',
+      bg: 'bg-emerald-500/10 border border-emerald-500/20',
     },
     {
       title: 'Closed Underpass devices',
       value: blockedCount,
       icon: WifiOff,
-      color: 'text-red-600',
-      bg: 'bg-red-100',
+      color: 'text-rose-600 dark:text-rose-400',
+      bg: 'bg-rose-500/10 border border-rose-500/20',
     },
     {
       title: 'Underpass devices (Online/Offline)',
       value: (
         <div className="flex flex-col gap-1 text-sm mt-1 w-full">
           <div className="flex justify-between items-center">
-            <span className="text-muted-foreground">Online:</span>
-            <span className="text-green-600 dark:text-green-400 font-bold">{onlineCount}</span>
+            <span className="text-muted-foreground font-medium">Online:</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-full text-xs">{onlineCount}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-muted-foreground">Offline:</span>
-            <span className="text-red-600 dark:text-red-400 font-bold">{offlineCount}</span>
+            <span className="text-muted-foreground font-medium">Offline:</span>
+            <span className="text-rose-600 dark:text-rose-400 font-bold bg-rose-500/10 px-2 py-0.5 rounded-full text-xs">{offlineCount}</span>
           </div>
         </div>
       ),
       icon: BarChart3,
-      color: 'text-orange-600',
-      bg: 'bg-orange-100',
+      color: 'text-amber-600 dark:text-amber-400',
+      bg: 'bg-amber-500/10 border border-amber-500/20',
     },
   ];
 
@@ -94,7 +94,7 @@ export default function DashboardPage() {
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center py-16 gap-4">
-        <AlertCircle className="h-12 w-12 text-destructive" />
+        <AlertCircle className="h-12 w-12 text-destructive animate-bounce" />
         <p className="text-lg font-medium text-destructive">Failed to load underpasses</p>
         <p className="text-sm text-muted-foreground">Please check your connection and try again</p>
         <Button onClick={() => refetch()} variant="outline" disabled={isRefetching}>
@@ -108,19 +108,25 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Dashboard</h1>
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Dashboard Overview</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Real-time status monitoring & control system</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching} className="shadow-xs">
           <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`} />
-          Refresh
+          Refresh Data
         </Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Underpass Locations</CardTitle>
+        <Card className="lg:col-span-2 shadow-xs border-border/80 overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 bg-muted/30">
+            <CardTitle className="text-sm font-semibold flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-primary" />
+              Underpass Map View
+            </CardTitle>
             <Link href="/map">
-              <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground">
+              <Button variant="ghost" size="sm" className="gap-1 text-xs text-primary hover:text-primary/80">
                 Full Map <ArrowRight className="h-3 w-3" />
               </Button>
             </Link>
@@ -134,22 +140,22 @@ export default function DashboardPage() {
           {stats.map((stat) => {
             const Icon = stat.icon;
             return (
-              <Card key={stat.title}>
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
+              <Card key={stat.title} className="card-hover-effect border-border/80 shadow-xs">
+                <CardHeader className="flex flex-row items-center justify-between pb-2 p-4">
+                  <CardTitle className="text-xs font-medium text-muted-foreground leading-snug">
                     {stat.title}
                   </CardTitle>
-                  <div className={`p-2 rounded-md ${stat.bg}`}>
+                  <div className={`p-2 rounded-lg ${stat.bg} shrink-0`}>
                     <Icon className={`h-4 w-4 ${stat.color}`} />
                   </div>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="px-4 pb-4 pt-0">
                   {initialLoading ? (
                     <Skeleton className="h-8 w-16" />
                   ) : typeof stat.value === 'object' ? (
                     stat.value
                   ) : (
-                    <div className="text-2xl font-bold">{stat.value}</div>
+                    <div className="text-2xl font-extrabold tracking-tight">{stat.value}</div>
                   )}
                 </CardContent>
               </Card>

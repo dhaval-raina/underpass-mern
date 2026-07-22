@@ -128,3 +128,12 @@
     @apply font-sans;
   }
 }
+
+/* Custom UI utilities */
+.glass-panel {
+  @apply bg-background/80 backdrop-blur-md border border-border/80 shadow-xs;
+}
+
+.card-hover-effect {
+  @apply transition-all duration-200 hover:shadow-md hover:-translate-y-0.5 hover:border-primary/30;
+}

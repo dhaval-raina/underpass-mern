@@ -22,9 +22,21 @@ import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
 
-app.use('/streams', express.static(path.join(process.cwd(), 'public', 'streams')));
-
 app.use(cors());
+
+app.use('/streams', express.static(path.join(process.cwd(), 'public', 'streams'), {
+  setHeaders(res, filePath) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    if (filePath.endsWith('.ts')) {
+      res.setHeader('Content-Type', 'video/mp2t');
+    } else if (filePath.endsWith('.m3u8')) {
+      res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+    }
+  },
+}));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
