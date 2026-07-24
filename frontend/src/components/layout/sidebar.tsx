@@ -46,18 +46,22 @@ interface NavLink {
 
 type NavItem = NavLink | NavGroup | 'divider';
 
+/** Type guard that checks whether a nav item is a NavGroup (has children). */
 function isNavGroup(item: NavItem): item is NavGroup {
   return typeof item === 'object' && 'children' in item && Array.isArray((item as NavGroup).children);
 }
 
+/** Type guard that checks whether a nav item is a NavLink (has an href). */
 function isNavLink(item: NavItem): item is NavLink {
   return typeof item === 'object' && 'href' in item;
 }
 
+/** Returns true if any child route matches or is nested under the given pathname. */
 function isChildActive(pathname: string, children: NavChild[]): boolean {
   return children.some((c) => pathname === c.href || pathname.startsWith(c.href + '/'));
 }
 
+/** Returns true if the given href matches the current pathname or is a parent route. */
 function isActive(href: string, pathname: string): boolean {
   if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(href + '/');
@@ -85,6 +89,13 @@ const navItems: NavItem[] = [
   { href: '/users', label: 'Users', icon: Users },
 ];
 
+/**
+ * Collapsible sidebar navigation with desktop collapsible mode and mobile drawer overlay.
+ * - Desktop: toggles between expanded (w-60) and collapsed (w-16) via a chevron button
+ * - Mobile: renders as a fixed drawer toggled by a hamburger menu button
+ * - Collapsed state is persisted in localStorage under "sidebar-collapsed"
+ * - Nav groups (e.g. "Masters") expand/collapse inline when not collapsed
+ */
 export function Sidebar() {
   const pathname = usePathname();
   const { logout } = useAuth();

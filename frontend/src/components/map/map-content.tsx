@@ -20,6 +20,10 @@ interface MapContentProps {
   underpasses: Underpass[];
 }
 
+/**
+ * Automatically fits the map viewport to the bounding box of valid underpass markers.
+ * Runs once on mount (guarded by a ref) to avoid re-fitting on re-renders.
+ */
 function DefaultLocation({ underpasses }: { underpasses: Underpass[] }) {
   const map = useMap();
   const fitted = useRef(false);
@@ -45,6 +49,11 @@ function DefaultLocation({ underpasses }: { underpasses: Underpass[] }) {
   return null;
 }
 
+/**
+ * Resolves missing addresses for underpasses via the Nominatim reverse geocoding API.
+ * Processes underpasses sequentially with a 1s delay between requests to respect usage policy.
+ * Uses a Set to track already-seen IDs and avoids re-resolving resolved addresses.
+ */
 function NominatimResolver({ underpasses }: { underpasses: Underpass[] }) {
   const [resolved, setResolved] = useState<Record<string, string>>({});
   const cancelledRef = useRef(false);
@@ -98,6 +107,11 @@ function NominatimResolver({ underpasses }: { underpasses: Underpass[] }) {
   return null;
 }
 
+/**
+ * Leaflet MapContainer with OpenStreetMap tiles, underpass markers with popups,
+ * auto-fit bounds (DefaultLocation), and address resolution (NominatimResolver).
+ * Filters out underpasses without lat/lng coordinates.
+ */
 export default function MapContent({ underpasses }: MapContentProps) {
   const validUnderpasses = useMemo(
     () => underpasses.filter((u) => u.latitude && u.longitude),

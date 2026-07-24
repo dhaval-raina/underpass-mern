@@ -12,6 +12,11 @@ import { UnauthorizedError } from '../utils/errors';
 
 const router = Router();
 
+/**
+ * Multer upload config for profile avatars.
+ * Destination: public/uploads/profiles
+ * File size limit: 2 MB
+ */
 const upload = multer({
   storage: multer.diskStorage({
     destination: path.join(process.cwd(), 'public', 'uploads', 'profiles'),
@@ -20,16 +25,24 @@ const upload = multer({
   limits: { fileSize: 2 * 1024 * 1024 },
 });
 
+/** Validates profile update request body. */
 const profileSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   mobile_no: z.string().optional(),
 });
 
+/** Validates change password request body. */
 const changePasswordSchema = z.object({
   current_password: z.string().min(1, 'Current password is required'),
   new_password: z.string().min(6, 'New password must be at least 6 characters'),
 });
 
+/**
+ * GET /
+ * Get the authenticated user's profile.
+ * Auth: Bearer token required
+ * Success 200: user object (id, name, email, mobile_no, role, profile_image, is_active, created_at)
+ */
 router.get(
   '/',
   authenticate,
@@ -42,6 +55,13 @@ router.get(
   })
 );
 
+/**
+ * PUT /
+ * Update the authenticated user's profile (name, mobile_no).
+ * Auth: Bearer token required
+ * Body: { name?, mobile_no? }
+ * Success 200: updated user object
+ */
 router.put(
   '/',
   authenticate,
@@ -60,6 +80,14 @@ router.put(
   })
 );
 
+/**
+ * POST /avatar
+ * Upload a profile avatar image.
+ * Auth: Bearer token required
+ * Body: multipart/form-data with "avatar" file
+ * Success 200: { profile_image }
+ * Errors: 400 if no file uploaded
+ */
 router.post(
   '/avatar',
   authenticate,
@@ -78,6 +106,14 @@ router.post(
   })
 );
 
+/**
+ * POST /change-password
+ * Change the authenticated user's password.
+ * Auth: Bearer token required
+ * Body: { current_password, new_password }
+ * Success 200: message
+ * Errors: 400 if current password is incorrect
+ */
 router.post(
   '/change-password',
   authenticate,

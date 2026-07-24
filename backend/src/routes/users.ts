@@ -10,6 +10,7 @@ import { NotFoundError } from '../utils/errors';
 
 const router = Router();
 
+/** Validates user creation request body. */
 const userSchema = z.object({
   name: z.string().min(1, 'Name is required').max(255),
   email: z.string().email('Invalid email'),
@@ -20,15 +21,24 @@ const userSchema = z.object({
   is_active: z.boolean().optional(),
 });
 
+/** Validates user update request body (all fields optional). */
 const updateUserSchema = userSchema.partial().omit({ password: true }).extend({
   password: z.string().min(6).optional(),
 });
 
+/** Strip the password field from a user object before returning to client. */
 function sanitizeUser(user: any) {
   const { password, ...rest } = user;
   return rest;
 }
 
+/**
+ * GET /
+ * List users with pagination, optional role/search filter.
+ * Auth: authenticated
+ * Query: page, limit, role, search
+ * Success 200: { data: user[], page, limit, total, pages }
+ */
 router.get(
   '/',
   authenticate,
@@ -72,6 +82,12 @@ router.get(
   })
 );
 
+/**
+ * GET /underpass-list
+ * Get a simple list of all non-deleted underpasses (id + name).
+ * Auth: authenticated
+ * Success 200: underpass[]
+ */
 router.get(
   '/underpass-list',
   authenticate,
@@ -85,6 +101,14 @@ router.get(
   })
 );
 
+/**
+ * GET /:id
+ * Get a single user by ID with their associated underpasses.
+ * Auth: authenticated
+ * Params: id
+ * Success 200: user with underpasses
+ * Errors: 404 if not found
+ */
 router.get(
   '/:id',
   authenticate,
@@ -106,6 +130,14 @@ router.get(
   })
 );
 
+/**
+ * POST /
+ * Create a new user (SuperAdmin only).
+ * Auth: SuperAdmin
+ * Body: { name, email, mobile_no?, password, role, underpass_ids?, is_active? }
+ * Success 201: created user with underpasses
+ * Errors: 400 if email already registered
+ */
 router.post(
   '/',
   authenticate,
@@ -144,6 +176,15 @@ router.post(
   })
 );
 
+/**
+ * PUT /:id
+ * Update an existing user (SuperAdmin only).
+ * Auth: SuperAdmin
+ * Params: id
+ * Body: { name?, email?, mobile_no?, password?, role?, underpass_ids?, is_active? }
+ * Success 200: updated user with underpasses
+ * Errors: 404 if not found
+ */
 router.put(
   '/:id',
   authenticate,
@@ -182,6 +223,14 @@ router.put(
   })
 );
 
+/**
+ * DELETE /:id
+ * Soft-delete a user (SuperAdmin only).
+ * Auth: SuperAdmin
+ * Params: id
+ * Success 200: message
+ * Errors: 404 if not found
+ */
 router.delete(
   '/:id',
   authenticate,
@@ -195,6 +244,14 @@ router.delete(
   })
 );
 
+/**
+ * POST /:id/toggle-active
+ * Toggle a user's active/inactive status (SuperAdmin only).
+ * Auth: SuperAdmin
+ * Params: id
+ * Success 200: { id, is_active }
+ * Errors: 404 if not found
+ */
 router.post(
   '/:id/toggle-active',
   authenticate,

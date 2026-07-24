@@ -7,6 +7,10 @@ import { Toaster } from '@/components/ui/sonner';
 import { ThemeProvider } from 'next-themes';
 import { useState, ReactNode } from 'react';
 
+/**
+ * Application provider tree composing ThemeProvider (next-themes), QueryClientProvider (React Query),
+ * AuthProvider (auth context), Sonner Toaster, and React Query Devtools.
+ */
 export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
     () =>

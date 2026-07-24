@@ -85,6 +85,8 @@ underpass-mern/
 │   │   ├── ota/              # OTA firmware uploads
 │   │   ├── streams/          # HLS video segments
 │   │   └── uploads/          # File uploads
+│   ├── openapi.yaml          # OpenAPI 3.1 spec (all endpoints)
+│   ├── DOCUMENTATION.md      # Coverage report
 │   └── src/
 │       ├── index.ts          # App entry, routes, cron, rate limiting
 │       ├── seed.ts           # DB seed
@@ -170,94 +172,110 @@ cd frontend
 npx shadcn@latest add button card table dialog form
 ```
 
-## API Endpoints
+## API Reference
+
+A complete **OpenAPI 3.1** specification is available at [`backend/openapi.yaml`](backend/openapi.yaml).
 
 ### Auth
-| Method | Path | Description |
-|---|---|---|
-| POST | `/api/register` | Register new user |
-| POST | `/api/login` | Login |
-| GET | `/api/me` | Current user |
-| GET | `/api/logout` | Logout |
-
-### Underpasses
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/underpasses` | List all (with filters/pagination) |
-| GET | `/api/underpasses/:id` | Get one |
-| POST | `/api/underpasses` | Create (SuperAdmin) |
-| PUT | `/api/underpasses/:id` | Update |
-| DELETE | `/api/underpasses/:id` | Soft delete |
-| GET | `/api/underpasses/:id/history` | History with pagination |
-| GET | `/api/underpasses/:id/chart-data` | Chart data |
-
-### Zones & Wards
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/zones` | List zones |
-| POST | `/api/zones` | Create zone |
-| PUT | `/api/zones/:id` | Update zone |
-| DELETE | `/api/zones/:id` | Delete zone |
-| GET | `/api/wards` | List wards |
-| POST | `/api/wards` | Create ward |
-| PUT | `/api/wards/:id` | Update ward |
-| DELETE | `/api/wards/:id` | Delete ward |
-
-### Users (SuperAdmin)
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/users` | List users |
-| POST | `/api/users` | Create user |
-| PUT | `/api/users/:id` | Update user |
-| DELETE | `/api/users/:id` | Delete user |
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/api/register` | - | Register new user |
+| POST | `/api/login` | - | Login |
+| GET | `/api/me` | JWT | Current user |
+| GET | `/api/logout` | JWT | Logout |
 
 ### Profile
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/profile` | Get profile |
-| PUT | `/api/profile` | Update profile |
-| PUT | `/api/profile/password` | Change password |
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/profile` | JWT | Get profile |
+| PUT | `/api/profile` | JWT | Update profile |
+| POST | `/api/profile/avatar` | JWT | Upload avatar |
+| POST | `/api/profile/change-password` | JWT | Change password |
 
-### IoT Webhooks (Device → Server)
-| Method | Path | Description |
-|---|---|---|
-| POST | `/update-underpass` | Legacy update |
-| POST | `/update-underpass-new` | MAC-based update |
-| POST | `/update-underpass-new-v2` | Secure (X-API-Key) |
-| POST | `/ota-status-update` | OTA status |
-| POST | `/calibrate-status-update` | Calibrate |
-| POST | `/lidar-calibrate-status-update` | LiDAR calibrate |
-| POST | `/update-device-mac` | MAC binding |
+### Underpasses
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/underpasses` | JWT | List all |
+| GET | `/api/underpasses/:id` | JWT | Get one |
+| POST | `/api/underpasses` | JWT+SA | Create |
+| PUT | `/api/underpasses/:id` | JWT+SA | Update |
+| DELETE | `/api/underpasses/:id` | JWT+SA | Soft delete |
+| GET | `/api/underpasses/:id/history` | JWT | History (paginated) |
+| GET | `/api/underpasses/:id/chart-data` | JWT | Chart data (resampled) |
+| GET | `/api/underpasses/error-history/list` | JWT | Error history |
 
-### Barrier Control (Device Polling)
+### Zones
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/zones` | JWT | List zones |
+| POST | `/api/zones` | JWT+SA | Create zone |
+| PUT | `/api/zones/:id` | JWT+SA | Update zone |
+| DELETE | `/api/zones/:id` | JWT+SA | Delete zone |
+
+### Wards
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/wards` | JWT | List wards |
+| GET | `/api/wards/by-zone/:zone_id` | JWT | By zone |
+| POST | `/api/wards` | JWT+SA | Create ward |
+| PUT | `/api/wards/:id` | JWT+SA | Update ward |
+| DELETE | `/api/wards/:id` | JWT+SA | Delete ward |
+
+### Users
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/users` | JWT | List users (paginated) |
+| GET | `/api/users/underpass-list` | JWT | Underpass list for forms |
+| GET | `/api/users/:id` | JWT | Get user |
+| POST | `/api/users` | JWT+SA | Create user |
+| PUT | `/api/users/:id` | JWT+SA | Update user |
+| DELETE | `/api/users/:id` | JWT+SA | Soft delete |
+| POST | `/api/users/:id/toggle-active` | JWT+SA | Toggle active |
+
+### MAC Binding
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/mac-binding` | JWT+SA | List bindings |
+| POST | `/api/mac-binding/bind` | JWT+SA | Bind MAC to underpasses |
+| POST | `/api/mac-binding/remove` | JWT+SA | Remove binding |
+| DELETE | `/api/mac-binding/macdevice/:id` | JWT+SA | Delete MAC device |
+
+### OTA
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/api/ota` | JWT | List OTA data |
+| POST | `/api/ota/upload` | JWT+SA | Upload firmware |
+| POST | `/api/ota/reset/:id` | JWT+SA | Reset OTA status |
+| POST | `/api/ota/calibrate` | JWT+SA | Set/reset calibration |
+| POST | `/api/ota/lidar-calibrate` | JWT+SA | Set/reset LiDAR cal |
+
+### Streaming
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/api/stream/start` | JWT | Start RTSP→HLS stream |
+| POST | `/api/stream/heartbeat` | JWT | Keep-alive heartbeat |
+| POST | `/api/stream/stop` | JWT | Stop stream |
+| GET | `/api/stream/status/:underpassId/:cameraId` | JWT | Stream status |
+
+### IoT Webhooks (Device → Server, no JWT)
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/update-underpass` | - | Legacy sensor update |
+| POST | `/update-underpass-new` | - | MAC-based update |
+| POST | `/update-underpass-new-v2` | X-API-Key | Secured update |
+| POST | `/ota-status-update` | - | OTA firmware status |
+| POST | `/calibrate-status-update` | - | Calibration status |
+| POST | `/lidar-calibrate-status-update` | - | LiDAR cal status |
+| POST | `/update-device-mac` | - | Register device MAC |
+
+### Barrier Control (Device Polling, no JWT)
 | Method | Path | Description |
 |---|---|---|
 | GET | `/get-barrier-status/:device_id` | Poll by device_id |
 | GET | `/get-barrier-status-new/:mac_id` | Poll by mac_id |
-| GET | `/get-manual-barrier-status/:mac_id` | Poll (null action) |
+| GET | `/get-manual-barrier-status/:mac_id` | Poll (read-only) |
 | POST | `/clear-manual-barrier-status` | Acknowledge command |
-| POST | `/change-barrier` | Admin trigger (auth) |
-
-### MAC Binding
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/mac-binding` | List bindings |
-| POST | `/api/mac-binding` | Create binding |
-| PUT | `/api/mac-binding/:id` | Update binding |
-| DELETE | `/api/mac-binding/:id` | Delete binding |
-
-### OTA
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/ota` | List firmware |
-| POST | `/api/ota` | Upload firmware |
-| DELETE | `/api/ota/:id` | Delete firmware |
-
-### Stream
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/stream/:id` | Start RTSP stream |
-| DELETE | `/api/stream/:id` | Stop stream |
+| POST | `/change-barrier` | Admin trigger (JWT) |
 
 ## Domain Logic
 

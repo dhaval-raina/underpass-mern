@@ -2,11 +2,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { Underpass, UnderpassHistory, PaginatedResponse, Zone, Ward, AdminUser } from '@/types';
 
+/** Data returned by the MAC binding endpoint. */
 export interface MacBindingData {
   underpasses: { id: number; underpass_name: string; device_id: string | null; mac_id: string | null }[];
   macdevices: { id: number; mac_address: string; created_at: string }[];
 }
 
+/** Data returned by the OTA endpoint. */
 export interface OtaData {
   underpasses: { id: number; underpass_name: string; device_id: string | null; mac_id: string | null; ota_status: number | null; ota_updated_at: string | null }[];
   macdevices: { id: number; mac_address: string }[];
@@ -16,6 +18,7 @@ function mapUnderpass(raw: Record<string, unknown>): Underpass {
   return { _id: String(raw.id ?? ''), ...raw } as Underpass;
 }
 
+/** Fetches the list of all underpasses (auto-refetches every 30s). */
 export function useUnderpasses() {
   return useQuery({
     queryKey: ['underpasses'],
@@ -26,6 +29,7 @@ export function useUnderpasses() {
   });
 }
 
+/** Fetches a single underpass by ID. */
 export function useUnderpass(id: string) {
   return useQuery({
     queryKey: ['underpass', id],
@@ -35,6 +39,7 @@ export function useUnderpass(id: string) {
   });
 }
 
+/** Fetches paginated history records for an underpass. */
 export function useUnderpassHistory(
   id: string,
   page = 1,
@@ -54,6 +59,7 @@ export function useUnderpassHistory(
   });
 }
 
+/** Fetches chart data (water/barrier trends) for an underpass. */
 export function useUnderpassChartData(id: string, startDate?: string, endDate?: string) {
   return useQuery({
     queryKey: ['underpass-chart', id, startDate, endDate],
@@ -64,6 +70,7 @@ export function useUnderpassChartData(id: string, startDate?: string, endDate?: 
   });
 }
 
+/** Fetches a paginated list of error history records. */
 export function useErrorHistory(page = 1, limit = 50, filters?: Record<string, string>) {
   return useQuery({
     queryKey: ['error-history', page, limit, filters],
@@ -73,6 +80,7 @@ export function useErrorHistory(page = 1, limit = 50, filters?: Record<string, s
   });
 }
 
+/** Mutation to create a new underpass. */
 export function useCreateUnderpass() {
   const qc = useQueryClient();
   return useMutation({
@@ -81,6 +89,7 @@ export function useCreateUnderpass() {
   });
 }
 
+/** Mutation to update an existing underpass. */
 export function useUpdateUnderpass() {
   const qc = useQueryClient();
   return useMutation({
@@ -93,6 +102,7 @@ export function useUpdateUnderpass() {
   });
 }
 
+/** Mutation to delete an underpass by ID. */
 export function useDeleteUnderpass() {
   const qc = useQueryClient();
   return useMutation({
@@ -101,6 +111,7 @@ export function useDeleteUnderpass() {
   });
 }
 
+/** Mutation to raise/lower a barrier on an underpass. */
 export function useChangeBarrier() {
   return useMutation({
     mutationFn: (data: { underpass_id: number; device_id: number; action: 'up' | 'down' }) =>
@@ -108,6 +119,7 @@ export function useChangeBarrier() {
   });
 }
 
+/** Fetches the list of all zones. */
 export function useZones() {
   return useQuery({
     queryKey: ['zones'],
@@ -115,6 +127,7 @@ export function useZones() {
   });
 }
 
+/** Fetches a single zone by ID. */
 export function useZone(id: number) {
   return useQuery({
     queryKey: ['zone', id],
@@ -123,6 +136,7 @@ export function useZone(id: number) {
   });
 }
 
+/** Mutation to create a new zone. */
 export function useCreateZone() {
   const qc = useQueryClient();
   return useMutation({
@@ -131,6 +145,7 @@ export function useCreateZone() {
   });
 }
 
+/** Mutation to update an existing zone. */
 export function useUpdateZone() {
   const qc = useQueryClient();
   return useMutation({
@@ -143,6 +158,7 @@ export function useUpdateZone() {
   });
 }
 
+/** Mutation to delete a zone by ID. */
 export function useDeleteZone() {
   const qc = useQueryClient();
   return useMutation({
@@ -151,6 +167,7 @@ export function useDeleteZone() {
   });
 }
 
+/** Fetches the list of all wards. */
 export function useWards() {
   return useQuery({
     queryKey: ['wards'],
@@ -158,6 +175,7 @@ export function useWards() {
   });
 }
 
+/** Fetches wards belonging to a specific zone. */
 export function useWardsByZone(zoneId: number) {
   return useQuery({
     queryKey: ['wards', 'by-zone', zoneId],
@@ -166,6 +184,7 @@ export function useWardsByZone(zoneId: number) {
   });
 }
 
+/** Fetches a single ward by ID. */
 export function useWard(id: number) {
   return useQuery({
     queryKey: ['ward', id],
@@ -174,6 +193,7 @@ export function useWard(id: number) {
   });
 }
 
+/** Mutation to create a new ward. */
 export function useCreateWard() {
   const qc = useQueryClient();
   return useMutation({
@@ -182,6 +202,7 @@ export function useCreateWard() {
   });
 }
 
+/** Mutation to update an existing ward. */
 export function useUpdateWard() {
   const qc = useQueryClient();
   return useMutation({
@@ -194,6 +215,7 @@ export function useUpdateWard() {
   });
 }
 
+/** Mutation to delete a ward by ID. */
 export function useDeleteWard() {
   const qc = useQueryClient();
   return useMutation({
@@ -202,6 +224,7 @@ export function useDeleteWard() {
   });
 }
 
+/** Fetches a paginated list of admin users, optionally filtered by role. */
 export function useUsers(role?: string) {
   return useQuery({
     queryKey: ['users', role],
@@ -210,6 +233,7 @@ export function useUsers(role?: string) {
   });
 }
 
+/** Fetches a single admin user by ID. */
 export function useUser(id: number) {
   return useQuery({
     queryKey: ['user', id],
@@ -218,6 +242,7 @@ export function useUser(id: number) {
   });
 }
 
+/** Fetches a minimal list of underpasses (id + name) for dropdowns. */
 export function useUnderpassList() {
   return useQuery({
     queryKey: ['underpass-list'],
@@ -226,6 +251,7 @@ export function useUnderpassList() {
   });
 }
 
+/** Mutation to create a new admin user. */
 export function useCreateUser() {
   const qc = useQueryClient();
   return useMutation({
@@ -234,6 +260,7 @@ export function useCreateUser() {
   });
 }
 
+/** Mutation to update an existing admin user. */
 export function useUpdateUser() {
   const qc = useQueryClient();
   return useMutation({
@@ -246,6 +273,7 @@ export function useUpdateUser() {
   });
 }
 
+/** Mutation to delete an admin user by ID. */
 export function useDeleteUser() {
   const qc = useQueryClient();
   return useMutation({
@@ -254,6 +282,7 @@ export function useDeleteUser() {
   });
 }
 
+/** Mutation to toggle a user's active status. */
 export function useToggleUserActive() {
   const qc = useQueryClient();
   return useMutation({
@@ -262,6 +291,7 @@ export function useToggleUserActive() {
   });
 }
 
+/** Fetches MAC binding data (underpasses + MAC devices). */
 export function useMacBinding() {
   return useQuery({
     queryKey: ['mac-binding'],
@@ -269,6 +299,7 @@ export function useMacBinding() {
   });
 }
 
+/** Mutation to bind MAC addresses to underpasses. */
 export function useBindMac() {
   const qc = useQueryClient();
   return useMutation({
@@ -277,6 +308,7 @@ export function useBindMac() {
   });
 }
 
+/** Mutation to remove a MAC-to-underpass binding. */
 export function useRemoveMacBinding() {
   const qc = useQueryClient();
   return useMutation({
@@ -285,6 +317,7 @@ export function useRemoveMacBinding() {
   });
 }
 
+/** Mutation to delete a MAC device by ID. */
 export function useDeleteMacDevice() {
   const qc = useQueryClient();
   return useMutation({
@@ -293,6 +326,7 @@ export function useDeleteMacDevice() {
   });
 }
 
+/** Fetches OTA data (underpasses + MAC devices with OTA status). */
 export function useOtaData() {
   return useQuery({
     queryKey: ['ota'],
@@ -300,6 +334,7 @@ export function useOtaData() {
   });
 }
 
+/** Mutation to upload a firmware binary for OTA update. */
 export function useUploadOta() {
   const qc = useQueryClient();
   return useMutation({
@@ -310,6 +345,7 @@ export function useUploadOta() {
   });
 }
 
+/** Mutation to reset OTA status for an underpass. */
 export function useResetOta() {
   const qc = useQueryClient();
   return useMutation({
@@ -318,6 +354,7 @@ export function useResetOta() {
   });
 }
 
+/** Fetches the currently logged-in user's profile. */
 export function useProfile() {
   return useQuery({
     queryKey: ['profile'],
@@ -325,6 +362,7 @@ export function useProfile() {
   });
 }
 
+/** Mutation to update the current user's profile. */
 export function useUpdateProfile() {
   const qc = useQueryClient();
   return useMutation({
@@ -333,6 +371,7 @@ export function useUpdateProfile() {
   });
 }
 
+/** Mutation to change the current user's password. */
 export function useChangePassword() {
   return useMutation({
     mutationFn: (data: { current_password: string; new_password: string }) =>
@@ -340,6 +379,7 @@ export function useChangePassword() {
   });
 }
 
+/** Mutation to set or reset an underpass sensor calibration. */
 export function useCalibrate() {
   const qc = useQueryClient();
   return useMutation({
@@ -352,6 +392,7 @@ export function useCalibrate() {
   });
 }
 
+/** Mutation to set or reset an underpass LiDAR calibration. */
 export function useLidarCalibrate() {
   const qc = useQueryClient();
   return useMutation({
@@ -364,6 +405,7 @@ export function useLidarCalibrate() {
   });
 }
 
+/** Mutation to start a camera stream for an underpass. */
 export function useStartStream() {
   return useMutation({
     mutationFn: (data: { cameraId: number; userpassId: number }) =>
@@ -371,6 +413,7 @@ export function useStartStream() {
   });
 }
 
+/** Mutation to stop one or more camera streams for an underpass. */
 export function useStopStream() {
   return useMutation({
     mutationFn: (data: { cameraId?: number; userpassId: number; cameraIds?: number[] }) =>
@@ -378,6 +421,7 @@ export function useStopStream() {
   });
 }
 
+/** Mutation to send a keep-alive heartbeat for an active stream. */
 export function useStreamHeartbeat() {
   return useMutation({
     mutationFn: (data: { cameraId: number; userpassId: number }) =>

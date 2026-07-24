@@ -1,5 +1,7 @@
+/** User role within the system. */
 export type Role = 'SuperAdmin' | 'Municipality' | 'Visitor' | 'Underpass';
 
+/** Authenticated user from the API. */
 export interface User {
   id: number;
   name: string;
@@ -9,6 +11,7 @@ export interface User {
   profile_image?: string;
 }
 
+/** Admin user with activation status and associated underpasses. */
 export interface AdminUser extends User {
   is_active: boolean;
   underpasses?: { id: number; underpass_name: string }[];
@@ -16,11 +19,13 @@ export interface AdminUser extends User {
   updated_at: string;
 }
 
+/** Barrier slave device with left/right status indicators. */
 export interface BarrierSlave {
   left_status?: number | null;
   right_status?: number | null;
 }
 
+/** Geographic zone. */
 export interface Zone {
   id: number;
   name: string;
@@ -29,6 +34,7 @@ export interface Zone {
   updated_at: string;
 }
 
+/** Ward belonging to a zone. */
 export interface Ward {
   id: number;
   zones_id: number;
@@ -39,6 +45,7 @@ export interface Ward {
   updated_at: string;
 }
 
+/** Underpass entity with status, barrier, sensor, and device fields. */
 export interface Underpass {
   _id: string;
   underpass_name?: string;
@@ -78,6 +85,7 @@ export interface Underpass {
   updated_at: string;
 }
 
+/** Camera attached to an underpass. */
 export interface Camera {
   id: number;
   underpass_id: number;
@@ -85,6 +93,7 @@ export interface Camera {
   rtsp_url: string;
 }
 
+/** Historical record for an underpass (water level, barrier, lidar, etc.). */
 export interface UnderpassHistory {
   id: number;
   u_id: number;
@@ -101,6 +110,7 @@ export interface UnderpassHistory {
   created_at: string;
 }
 
+/** Generic paginated API response. */
 export interface PaginatedResponse<T> {
   data: T[];
   pagination: {
@@ -111,6 +121,7 @@ export interface PaginatedResponse<T> {
   };
 }
 
+/** Maps numeric barrier status codes to human-readable labels. */
 export const BARRIER_STATUS_MAP: Record<number, string> = {
   1: 'Open',
   2: 'Closed',

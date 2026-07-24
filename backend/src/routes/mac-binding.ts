@@ -9,11 +9,18 @@ import { NotFoundError } from '../utils/errors';
 
 const router = Router();
 
+/** Validates MAC binding request body. */
 const bindSchema = z.object({
   underpass_ids: z.array(z.number()).min(1, 'Select at least one underpass'),
   mac_id: z.string().min(1, 'MAC ID is required'),
 });
 
+/**
+ * GET /
+ * List all underpasses and MAC devices for binding UI.
+ * Auth: SuperAdmin
+ * Success 200: { underpasses, macdevices }
+ */
 router.get(
   '/',
   authenticate,
@@ -34,6 +41,14 @@ router.get(
   })
 );
 
+/**
+ * POST /bind
+ * Bind a MAC address to one or more underpasses.
+ * Auth: SuperAdmin
+ * Body: { underpass_ids: number[], mac_id: string }
+ * Success 200: message
+ * Errors: 400 if MAC already assigned to another underpass
+ */
 router.post(
   '/bind',
   authenticate,
@@ -65,6 +80,14 @@ router.post(
   })
 );
 
+/**
+ * POST /remove
+ * Remove a MAC binding from an underpass or soft-delete a MAC device.
+ * Auth: SuperAdmin
+ * Body: { underpass_id? } or { mac_id? }
+ * Success 200: message
+ * Errors: 400 if neither underpass_id nor mac_id provided
+ */
 router.post(
   '/remove',
   authenticate,
@@ -94,6 +117,14 @@ router.post(
   })
 );
 
+/**
+ * DELETE /macdevice/:id
+ * Soft-delete a MAC device by ID.
+ * Auth: SuperAdmin
+ * Params: id
+ * Success 200: message
+ * Errors: 404 if not found
+ */
 router.delete(
   '/macdevice/:id',
   authenticate,

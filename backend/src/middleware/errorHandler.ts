@@ -3,6 +3,14 @@ import { AppError } from '../utils/errors';
 import { logger } from '../utils/logger';
 import { env } from '../config/env';
 
+/**
+ * Global Express error handler.
+ *
+ * - Known `AppError` instances are logged as warnings and returned with their status code.
+ * - Unknown errors are logged as errors and yield a 500 response.
+ * - In development mode the error stack trace is included in the response body.
+ * - Validation errors include per-field error details.
+ */
 export function errorHandler(
   err: Error,
   _req: Request,

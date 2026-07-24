@@ -3,7 +3,9 @@ import jwt from 'jsonwebtoken';
 import prisma from '../config/db';
 import { env } from '../config/env';
 
+/** Express request enriched with authenticated user info. */
 export interface AuthRequest extends Request {
+  /** Authenticated user details (populated by `authenticate` middleware). */
   user?: {
     id: number;
     name: string;
@@ -12,6 +14,14 @@ export interface AuthRequest extends Request {
   };
 }
 
+/**
+ * Authenticate a request via JWT Bearer token.
+ *
+ * Reads the `Authorization` header, verifies the JWT, fetches the user
+ * from the database, and attaches `req.user` if valid.
+ *
+ * @throws Responds with 401 if the token is missing, invalid, or the user is inactive.
+ */
 export async function authenticate(
   req: AuthRequest,
   res: Response,
@@ -42,6 +52,17 @@ export async function authenticate(
   }
 }
 
+/**
+ * Middleware factory that restricts access to specified roles.
+ *
+ * @param roles - One or more role names allowed to access the route.
+ * @returns Express middleware that responds with 403 if the user's role is not included.
+ *
+ * @example
+ * ```typescript
+ * app.delete('/admin-only', authenticate, requireRole('SuperAdmin'), handler);
+ * ```
+ */
 export function requireRole(...roles: string[]) {
   return (req: AuthRequest, res: Response, next: NextFunction): void => {
     if (!req.user || !roles.includes(req.user.role)) {

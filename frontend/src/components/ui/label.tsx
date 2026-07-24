@@ -4,6 +4,7 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** Form label with disabled and peer-disabled styling, flex-aligned with adjacent inputs. */
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
     <label

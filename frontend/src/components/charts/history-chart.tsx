@@ -19,6 +19,11 @@ interface HistoryChartProps {
   loading?: boolean;
 }
 
+/**
+ * Line chart displaying water level and LiDAR distance history over time.
+ * Shows the last 50 records (reversed for chronological order).
+ * Renders a skeleton placeholder during loading and a "No data" message when empty.
+ */
 export function HistoryChart({ data, loading }: HistoryChartProps) {
   const chartData = data
     .slice()

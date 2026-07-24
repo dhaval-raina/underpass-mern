@@ -10,6 +10,7 @@ import { handleUnderpassUpdate, logApiCall } from '../services/underpassUpdate';
 
 const router = Router();
 
+/** Validates IoT device update payload. */
 const updateSchema = z.object({
   device_id: z.union([z.string(), z.number()]).optional(),
   mac_id: z.string().optional(),
@@ -21,6 +22,14 @@ const updateSchema = z.object({
   version: z.number().optional(),
 });
 
+/**
+ * POST /update-underpass
+ * Legacy IoT endpoint to update underpass data by device_id.
+ * Auth: None (public)
+ * Body: device_id, percentage?, barrier_status?, lidar_distance?, etc.
+ * Success 200: { success: true }
+ * Errors: 404 if device not found
+ */
 router.post(
   '/update-underpass',
   asyncHandler(async (req, res: Response) => {
@@ -36,6 +45,14 @@ router.post(
   })
 );
 
+/**
+ * POST /update-underpass-new
+ * IoT endpoint to update underpass data by mac_id.
+ * Auth: None (public)
+ * Body: mac_id, percentage?, barrier_status?, lidar_distance?, etc.
+ * Success 200: { success: true, mac_id }
+ * Errors: 404 if underpass not found for MAC
+ */
 router.post(
   '/update-underpass-new',
   asyncHandler(async (req, res: Response) => {
@@ -50,6 +67,14 @@ router.post(
   })
 );
 
+/**
+ * POST /update-underpass-new-v2
+ * Authenticated IoT endpoint (API token) to update underpass data by mac_id.
+ * Auth: Secure API token (header)
+ * Body: mac_id, percentage?, barrier_status?, lidar_distance?, etc.
+ * Success 200: { success: true, mac_id }
+ * Errors: 404 if underpass not found
+ */
 router.post(
   '/update-underpass-new-v2',
   verifySecureApiToken,
@@ -65,6 +90,13 @@ router.post(
   })
 );
 
+/**
+ * POST /ota-status-update
+ * IoT endpoint to update OTA/firmware status of a device.
+ * Auth: None (public)
+ * Body: device_id, ota_status?, barrier_status?, percentage?, etc.
+ * Success 200: { success: true }
+ */
 router.post(
   '/ota-status-update',
   asyncHandler(async (req, res: Response) => {
@@ -99,6 +131,13 @@ router.post(
   })
 );
 
+/**
+ * POST /calibrate-status-update
+ * IoT endpoint to update calibration status of a device.
+ * Auth: None (public)
+ * Body: device_id, is_calibrate_required?, calibrate_data?
+ * Success 200: { success: true }
+ */
 router.post(
   '/calibrate-status-update',
   asyncHandler(async (req, res: Response) => {
@@ -120,6 +159,13 @@ router.post(
   })
 );
 
+/**
+ * POST /lidar-calibrate-status-update
+ * IoT endpoint to update LiDAR calibration status of a device.
+ * Auth: None (public)
+ * Body: device_id, is_lidar?, lidar_calibrate_data?
+ * Success 200: { success: true }
+ */
 router.post(
   '/lidar-calibrate-status-update',
   asyncHandler(async (req, res: Response) => {
@@ -141,6 +187,14 @@ router.post(
   })
 );
 
+/**
+ * POST /update-device-mac
+ * IoT endpoint to bind a MAC address to a device.
+ * Auth: None (public)
+ * Body: device_id, mac_id
+ * Success 200: { success: true, mac_id }
+ * Errors: 404 if device not found
+ */
 router.post(
   '/update-device-mac',
   asyncHandler(async (req, res: Response) => {

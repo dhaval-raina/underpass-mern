@@ -10,6 +10,7 @@ import { getRoleBasedBarrierStatus, computeWaterLevel } from '../services/barrie
 
 const router = Router();
 
+/** Parse and validate a numeric ID from URL params. Throws NotFoundError if invalid. */
 function parseId(id: string): number {
   const num = Number(id);
   if (!/^\d+$/.test(id) || isNaN(num)) {
@@ -18,6 +19,7 @@ function parseId(id: string): number {
   return num;
 }
 
+/** Prisma select object for underpass queries (excludes sensitive/deleted fields). */
 const underpassSelect = {
   id: true,
   underpass_name: true,
@@ -50,6 +52,7 @@ const underpassSelect = {
   updated_at: true,
 } as const;
 
+/** Validates the request body for creating/updating an underpass. All fields optional. */
 const createUnderpassSchema = z.object({
   underpass_name: z.string().optional(),
   device_id: z.string().optional(),
@@ -73,6 +76,10 @@ const createUnderpassSchema = z.object({
   slaves: z.any().optional(),
 });
 
+/**
+ * Enrich an underpass object with resolved zone/ward names, cameras, and
+ * role-based barrier status display.
+ */
 async function enrichUnderpass(u: any, role?: string) {
   let zone = null;
   let ward = null;
@@ -99,6 +106,12 @@ async function enrichUnderpass(u: any, role?: string) {
   };
 }
 
+/**
+ * GET /
+ * List all non-deleted underpasses with enriched zone/ward info.
+ * Auth: authenticated
+ * Success 200: underpass[]
+ */
 router.get(
   '/',
   authenticate,
@@ -139,6 +152,14 @@ router.get(
   })
 );
 
+/**
+ * GET /:id
+ * Get a single underpass by ID with full enrichment.
+ * Auth: authenticated
+ * Params: id
+ * Success 200: underpass
+ * Errors: 404 if not found
+ */
 router.get(
   '/:id',
   authenticate,
@@ -158,6 +179,13 @@ router.get(
   })
 );
 
+/**
+ * POST /
+ * Create a new underpass.
+ * Auth: SuperAdmin
+ * Body: createUnderpassSchema
+ * Success 201: underpass
+ */
 router.post(
   '/',
   authenticate,
@@ -169,6 +197,14 @@ router.post(
   })
 );
 
+/**
+ * PUT /:id
+ * Update an existing underpass.
+ * Auth: SuperAdmin
+ * Params: id
+ * Body: createUnderpassSchema (partial)
+ * Success 200: updated underpass
+ */
 router.put(
   '/:id',
   authenticate,
@@ -181,6 +217,13 @@ router.put(
   })
 );
 
+/**
+ * DELETE /:id
+ * Soft-delete an underpass by setting deleted_at.
+ * Auth: SuperAdmin
+ * Params: id
+ * Success 200: message
+ */
 router.delete(
   '/:id',
   authenticate,
@@ -192,6 +235,14 @@ router.delete(
   })
 );
 
+/**
+ * GET /:id/history
+ * Get paginated history entries for a specific underpass.
+ * Auth: authenticated
+ * Params: id
+ * Query: page, limit, start_date, end_date
+ * Success 200: { data: history[], page, limit, total, pages }
+ */
 router.get(
   '/:id/history',
   authenticate,
@@ -234,6 +285,13 @@ router.get(
   })
 );
 
+/**
+ * GET /error-history/list
+ * Get paginated history entries filtered by water-level errors across all underpasses.
+ * Auth: authenticated
+ * Query: page, limit, start_date, end_date, underpass_id
+ * Success 200: { data: history[], page, limit, total, pages }
+ */
 // GET /error-history (all underpasses, filtered by water level errors)
 router.get(
   '/error-history/list',
@@ -276,6 +334,14 @@ router.get(
   })
 );
 
+/**
+ * GET /:id/chart-data
+ * Get resampled time-series data for charts (averaged by interval).
+ * Auth: authenticated
+ * Params: id
+ * Query: start_date, end_date, interval (minutes, default 5)
+ * Success 200: { time, avg_percentage, lidar_distance, barrier_status, submersible_value }[]
+ */
 // GET /:id/chart-data (resampled time-series data for charts)
 router.get(
   '/:id/chart-data',

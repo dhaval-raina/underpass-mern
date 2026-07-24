@@ -9,11 +9,18 @@ import { NotFoundError } from '../utils/errors';
 
 const router = Router();
 
+/** Validates ward creation/update request body. */
 const wardSchema = z.object({
   zones_id: z.number({ required_error: 'Zone is required' }),
   name: z.string().min(1, 'Name is required').max(255),
 });
 
+/**
+ * GET /
+ * List all non-deleted wards with their zone names.
+ * Auth: authenticated
+ * Success 200: ward[] with zone_name
+ */
 router.get(
   '/',
   authenticate,
@@ -32,6 +39,13 @@ router.get(
   })
 );
 
+/**
+ * GET /by-zone/:zone_id
+ * List wards filtered by zone ID.
+ * Auth: authenticated
+ * Params: zone_id
+ * Success 200: ward[]
+ */
 router.get(
   '/by-zone/:zone_id',
   authenticate,
@@ -45,6 +59,14 @@ router.get(
   })
 );
 
+/**
+ * GET /:id
+ * Get a single ward by ID with zone name.
+ * Auth: authenticated
+ * Params: id
+ * Success 200: ward with zone_name
+ * Errors: 404 if not found
+ */
 router.get(
   '/:id',
   authenticate,
@@ -59,6 +81,14 @@ router.get(
   })
 );
 
+/**
+ * POST /
+ * Create a new ward.
+ * Auth: SuperAdmin
+ * Body: { zones_id, name }
+ * Success 201: created ward
+ * Errors: 404 if zone not found
+ */
 router.post(
   '/',
   authenticate,
@@ -72,6 +102,14 @@ router.post(
   })
 );
 
+/**
+ * PUT /:id
+ * Update an existing ward.
+ * Auth: SuperAdmin
+ * Params: id
+ * Body: { zones_id, name }
+ * Success 200: updated ward
+ */
 router.put(
   '/:id',
   authenticate,
@@ -84,6 +122,14 @@ router.put(
   })
 );
 
+/**
+ * DELETE /:id
+ * Soft-delete a ward. Fails if ward has associated underpasses.
+ * Auth: SuperAdmin
+ * Params: id
+ * Success 200: message
+ * Errors: 400 if ward has associated underpasses
+ */
 router.delete(
   '/:id',
   authenticate,

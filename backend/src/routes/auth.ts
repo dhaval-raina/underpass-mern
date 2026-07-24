@@ -12,10 +12,12 @@ import { UnauthorizedError } from '../utils/errors';
 
 const router = Router();
 
+/** Generates a signed JWT token for the given user ID. */
 function signToken(userId: number): string {
   return jwt.sign({ id: userId }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as any });
 }
 
+/** Validates user registration request body. */
 const registerSchema = z.object({
   name: z.string().min(1, 'Name is required').max(255),
   email: z.string().email('Invalid email format'),
@@ -24,11 +26,19 @@ const registerSchema = z.object({
   role: z.enum(['SuperAdmin', 'Municipality', 'Visitor', 'Underpass']).optional().default('Visitor'),
 });
 
+/** Validates user login request body. */
 const loginSchema = z.object({
   email: z.string().email('Invalid email format'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
+/**
+ * POST /register
+ * Register a new user account.
+ * Auth: None (public)
+ * Body: { name, email, mobile_no?, password, role? }
+ * Success 201: { token, user }
+ */
 router.post(
   '/register',
   validate(registerSchema),
@@ -52,6 +62,14 @@ router.post(
   })
 );
 
+/**
+ * POST /login
+ * Authenticate an existing user.
+ * Auth: None (public)
+ * Body: { email, password }
+ * Success 200: { token, user }
+ * Errors: 401 if credentials do not match
+ */
 router.post(
   '/login',
   validate(loginSchema),
@@ -77,10 +95,22 @@ router.post(
   })
 );
 
+/**
+ * GET /me
+ * Return the currently authenticated user's profile.
+ * Auth: Bearer token required
+ * Success 200: user object
+ */
 router.get('/me', authenticate, (req: AuthRequest, res: Response): void => {
   sendSuccess(res, req.user);
 });
 
+/**
+ * GET /logout
+ * Logout placeholder — client should discard the token.
+ * Auth: Bearer token required
+ * Success 200: message
+ */
 router.get('/logout', authenticate, (_req: AuthRequest, res: Response): void => {
   sendMessage(res, 'User logged out successfully');
 });

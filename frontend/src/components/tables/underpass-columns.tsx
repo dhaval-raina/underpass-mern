@@ -8,6 +8,10 @@ import Link from 'next/link';
 import { Eye, Pencil } from 'lucide-react';
 import { isUnderpassClosed } from '@/lib/barrier';
 
+/**
+ * Column definitions for the underpass data table.
+ * Renders Name (as link), Device ID, Zone, Status badge, Barrier badge, Water Level %, and action buttons (view/edit).
+ */
 export const columns: ColumnDef<Underpass>[] = [
   {
     accessorKey: 'underpass_name',

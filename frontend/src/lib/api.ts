@@ -1,11 +1,13 @@
 import axios from 'axios';
 import { toast } from 'sonner';
 
+/** Axios instance pre-configured with base URL and JSON content type. */
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000',
   headers: { 'Content-Type': 'application/json' },
 });
 
+/** Attach Bearer token from storage to every outgoing request. */
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('token') || sessionStorage.getItem('token');
@@ -16,6 +18,7 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/** Handle 401 by clearing token and redirecting; display other errors via toast. */
 api.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -37,6 +40,7 @@ api.interceptors.response.use(
   }
 );
 
+/** Persist or remove the auth token in localStorage. */
 export const setAuthToken = (token: string | null) => {
   if (token) {
     localStorage.setItem('token', token);

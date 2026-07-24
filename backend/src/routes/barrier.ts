@@ -10,12 +10,20 @@ import { NotFoundError } from '../utils/errors';
 
 const router = Router();
 
+/** Validates the request body for changing barrier state. */
 const changeBarrierSchema = z.object({
   underpass_id: z.union([z.number(), z.string()]).optional(),
   device_id: z.union([z.number(), z.string()]),
   action: z.enum(['up', 'down']),
 });
 
+/**
+ * GET /get-barrier-status/:device_id
+ * IoT-facing endpoint: returns pending barrier action and device status by numeric device_id.
+ * Auth: None (public)
+ * Params: device_id
+ * Success 200: { device_id, action, ota_status?, is_calibrate_required?, is_lidar? }
+ */
 router.get(
   '/get-barrier-status/:device_id',
   asyncHandler(async (req, res: Response) => {
@@ -46,6 +54,14 @@ router.get(
   })
 );
 
+/**
+ * GET /get-barrier-status-new/:mac_id
+ * IoT-facing endpoint: returns pending barrier action and device status by MAC ID.
+ * Auth: None (public)
+ * Params: mac_id
+ * Success 200: { device_id, action, is_ota, is_calibrate, is_lidar }
+ * Errors: 404 if underpass not found
+ */
 router.get(
   '/get-barrier-status-new/:mac_id',
   asyncHandler(async (req, res: Response) => {
@@ -82,6 +98,14 @@ router.get(
   })
 );
 
+/**
+ * GET /get-manual-barrier-status/:mac_id
+ * IoT-facing endpoint: returns manual barrier action (without consuming it) and device status by MAC ID.
+ * Auth: None (public)
+ * Params: mac_id
+ * Success 200: { device_id, action, is_ota, is_calibrate, is_lidar }
+ * Errors: 404 if underpass not found
+ */
 router.get(
   '/get-manual-barrier-status/:mac_id',
   asyncHandler(async (req, res: Response) => {
@@ -112,6 +136,13 @@ router.get(
   })
 );
 
+/**
+ * POST /clear-manual-barrier-status
+ * IoT-facing endpoint: increment consumption count for a manual barrier action.
+ * Auth: None (public)
+ * Body: { mac_id, action }
+ * Success 200: { success, message, device_id, is_ota, is_calibrate, is_lidar }
+ */
 router.post(
   '/clear-manual-barrier-status',
   asyncHandler(async (req, res: Response) => {
@@ -149,6 +180,13 @@ router.post(
   })
 );
 
+/**
+ * POST /change-barrier
+ * Create a manual barrier control command (up/down).
+ * Auth: authenticated
+ * Body: { underpass_id?, device_id, action: 'up'|'down' }
+ * Success 200: message
+ */
 router.post(
   '/change-barrier',
   authenticate,

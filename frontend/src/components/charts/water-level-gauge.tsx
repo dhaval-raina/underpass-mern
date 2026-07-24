@@ -8,6 +8,10 @@ interface WaterLevelGaugeProps {
   size?: number;
 }
 
+/**
+ * Hook that animates a numeric value using a Framer Motion spring physics
+ * and returns the rounded integer value at each frame.
+ */
 function useAnimatedNumber(value: number) {
   const spring = useSpring(value, { stiffness: 60, damping: 15 });
   const [rendered, setRendered] = useState(value);
@@ -24,6 +28,7 @@ function useAnimatedNumber(value: number) {
   return rendered;
 }
 
+/** Returns a color based on the water level percentage (green < 30%, yellow < 60%, orange < 85%, red >= 85%). */
 function getColor(val: number) {
   if (val < 30) return '#22c55e';
   if (val < 60) return '#eab308';
@@ -31,6 +36,7 @@ function getColor(val: number) {
   return '#ef4444';
 }
 
+/** Returns a semi-transparent glow color matching the water level severity. */
 function getGlowColor(val: number) {
   if (val < 30) return 'rgba(34,197,94,0.3)';
   if (val < 60) return 'rgba(234,179,8,0.3)';
@@ -38,6 +44,12 @@ function getGlowColor(val: number) {
   return 'rgba(239,68,68,0.3)';
 }
 
+/**
+ * Circular gauge that visually indicates water level percentage.
+ * - Uses an SVG circle with animated stroke-dashoffset via Framer Motion spring
+ * - Color transitions from green -> yellow -> orange -> red as level increases
+ * - Displays "N/A" when percentage is null/undefined
+ */
 export function WaterLevelGauge({ percentage, size = 120 }: WaterLevelGaugeProps) {
   const pct = Math.min(Math.max(percentage ?? 0, 0), 100);
   const animatedPct = useAnimatedNumber(pct);

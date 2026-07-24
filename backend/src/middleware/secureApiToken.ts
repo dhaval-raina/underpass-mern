@@ -1,6 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { env } from '../config/env';
 
+/**
+ * Middleware that validates the `x-api-key` header against the configured `SECURE_API_TOKEN`.
+ *
+ * Responds with 401 if the header is missing or does not match.
+ */
 export function verifySecureApiToken(
   req: Request,
   res: Response,

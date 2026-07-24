@@ -9,11 +9,13 @@ import { sendSuccess } from '../utils/response';
 import { logger } from '../utils/logger';
 
 const router = Router();
-const activeStreams = new Map<string, number>(); // key: underpassId_cameraId -> timestamp
+/** Map of active stream keys (underpassId_cameraId) to last heartbeat timestamp. */
+const activeStreams = new Map<string, number>();
 
 const DEFAULT_FFMPEG_WIN = 'C:\\laragon\\bin\\ffmpeg.exe';
 const DEFAULT_FFMPEG_WSL = '/mnt/c/laragon/bin/ffmpeg.exe';
 
+/** Detect the FFmpeg binary path, checking env var, platform, and WSL fallback. */
 function detectFfmpegPath(): string {
   if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
   if (process.platform === 'win32') return DEFAULT_FFMPEG_WIN;
@@ -53,6 +55,7 @@ setInterval(() => {
   }
 }, 60000);
 
+/** Get filesystem paths for stream output, PID file, and log file. */
 function getStreamPaths(underpassId: number, cameraId: number) {
   const streamsDir = path.join(process.cwd(), 'public', 'streams', String(underpassId), String(cameraId));
   return {
@@ -63,6 +66,7 @@ function getStreamPaths(underpassId: number, cameraId: number) {
   };
 }
 
+/** Poll for the HLS manifest to be ready with a minimum number of segments. */
 function waitForManifestReady(manifestPath: string, timeoutMs: number, intervalMs: number): Promise<boolean> {
   return new Promise((resolve) => {
     const start = Date.now();
@@ -89,6 +93,7 @@ function waitForManifestReady(manifestPath: string, timeoutMs: number, intervalM
   });
 }
 
+/** Read the last N lines from the FFmpeg log file. */
 function readFfmpegLogTail(logPath: string, linesCount = 5): string {
   try {
     if (fs.existsSync(logPath)) {
@@ -100,6 +105,7 @@ function readFfmpegLogTail(logPath: string, linesCount = 5): string {
   return 'Could not read FFmpeg log';
 }
 
+/** Check whether a process is still alive by PID. */
 function isProcessAlive(pid: number): boolean {
   try {
     if (process.platform === 'win32') {
@@ -113,6 +119,7 @@ function isProcessAlive(pid: number): boolean {
   }
 }
 
+/** Stop a camera stream: kill FFmpeg process and clean up stream directory. */
 function stopCameraStream(underpassId: number, cameraId: number) {
   const key = `${underpassId}_${cameraId}`;
   activeStreams.delete(key);
@@ -160,6 +167,14 @@ function stopCameraStream(underpassId: number, cameraId: number) {
   }
 }
 
+/**
+ * POST /start
+ * Start an RTSP-to-HLS camera stream using FFmpeg.
+ * Auth: authenticated
+ * Body: { cameraId, userpassId|underpassId }
+ * Success 200: { success, message, stream_url }
+ * Errors: 400/404 if camera not found or invalid, 500 if FFmpeg fails
+ */
 router.post(
   '/start',
   authenticate,
@@ -304,6 +319,13 @@ router.post(
   })
 );
 
+/**
+ * POST /heartbeat
+ * Keep a camera stream alive by updating its heartbeat timestamp.
+ * Auth: authenticated
+ * Body: { cameraId, userpassId|underpassId }
+ * Success 200: { success, stream_alive }
+ */
 router.post(
   '/heartbeat',
   authenticate,
@@ -343,6 +365,13 @@ router.post(
   })
 );
 
+/**
+ * POST /stop
+ * Stop one or more camera streams.
+ * Auth: authenticated
+ * Body: { cameraId?, userpassId|underpassId } or { cameraIds: number[] }
+ * Success 200: { success, message }
+ */
 router.post(
   '/stop',
   authenticate,
@@ -367,6 +396,13 @@ router.post(
   })
 );
 
+/**
+ * GET /status/:underpassId/:cameraId
+ * Get the current status of a camera stream.
+ * Auth: authenticated
+ * Params: underpassId, cameraId
+ * Success 200: { success, data: { camera_id, underpass_id, is_streaming, ... } }
+ */
 router.get(
   '/status/:underpassId/:cameraId',
   authenticate,

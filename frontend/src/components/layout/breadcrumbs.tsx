@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronLeft, Home } from 'lucide-react';
 
+/** Maps route paths to human-readable labels for breadcrumb display. */
 const routeLabels: Record<string, string> = {
   '/': 'Dashboard',
   '/underpasses': 'Underpasses',
@@ -19,6 +20,11 @@ const routeLabels: Record<string, string> = {
   '/profile': 'Profile',
 };
 
+/**
+ * Auto-generated breadcrumb navigation derived from the current URL pathname.
+ * Segments are mapped to labels via routeLabels; the last segment renders as plain text (not a link).
+ * Returns null on the root route "/".
+ */
 export function Breadcrumbs() {
   const pathname = usePathname();
   const segments = pathname.split('/').filter(Boolean);

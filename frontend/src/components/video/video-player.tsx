@@ -27,6 +27,7 @@ const LOADING_TIMEOUT_MS = 120_000;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const CACHE_BUST_TOKEN = Date.now();
 
+/** Formats seconds into HH:MM:SS or MM:SS display string. Returns "--:--" for invalid inputs. */
 function fmtTime(sec: number): string {
   if (!isFinite(sec) || sec < 0) return '--:--';
   const h = Math.floor(sec / 3600);
@@ -36,6 +37,15 @@ function fmtTime(sec: number): string {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+/**
+ * HLS.js video player for streaming RTSP cameras via the backend stream API.
+ * - Camera selection dropdown, Start/Stop stream controls
+ * - Heartbeat monitoring to detect FFmpeg process death
+ * - Auto-retry with exponential backoff (up to MAX_RETRIES)
+ * - Fullscreen toggle, custom seek bar with buffered/progress indicators
+ * - Overlay controls auto-hide after 3s of inactivity while playing
+ * - Loading timeout (120s) to prevent infinite buffering
+ */
 export default function VideoPlayer({ cameras, underpassId }: VideoPlayerProps) {
   const [selectedCameraId, setSelectedCameraId] = useState<string>('');
   const activeCameraId =

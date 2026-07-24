@@ -1,0 +1,1833 @@
+openapi: 3.1.0
+info:
+  title: Underpass API
+  description: |
+    Smart underpass barrier monitoring & control system backend.
+    Manages real-time IoT data for flood barriers, water levels, LiDAR sensors,
+    and cameras across multiple underpass locations.
+  version: 1.0.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  contact:
+    name: Underpass MERN Team
+    url: https://github.com/anomalyco/underpass-mern
+
+servers:
+  - url: http://localhost:4000
+    description: Local development
+
+security: []
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from /api/login
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: x-api-key
+      description: Secure API token for IoT v2 endpoints
+
+  schemas:
+    Error:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: Validation errors keyed by field path
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        message:
+          type: string
+          description: Optional success message
+        data:
+          oneOf:
+            - type: object
+            - type: array
+          description: Response payload
+
+    PaginatedResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          type: array
+        pagination:
+          type: object
+          properties:
+            page:
+              type: integer
+            limit:
+              type: integer
+            total:
+              type: integer
+            pages:
+              type: integer
+
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        mobile_no:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [SuperAdmin, Municipality, Visitor, Underpass]
+        profile_image:
+          type: ["string", "null"]
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    Underpass:
+      type: object
+      properties:
+        id:
+          type: integer
+        underpass_name:
+          type: string
+        device_id:
+          type: ["string", "null"]
+        mac_id:
+          type: ["string", "null"]
+        status:
+          type: boolean
+        percentage:
+          type: ["number", "null"]
+        barrier_status:
+          type: ["string", "null"]
+        barrier_status_display:
+          type: string
+        water_status:
+          type: ["string", "null"]
+        height:
+          type: ["string", "null"]
+        lidar_distance:
+          type: ["number", "null"]
+        underpass_status:
+          type: integer
+          enum: [0, 1]
+          description: 0 = offline, 1 = online
+        zones_id:
+          type: ["object", "null"]
+          properties:
+            _id:
+              type: integer
+            name:
+              type: ["string", "null"]
+        ward_id:
+          type: ["object", "null"]
+          properties:
+            _id:
+              type: integer
+            name:
+              type: ["string", "null"]
+        cameras:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              label:
+                type: string
+              rtsp_url:
+                type: string
+        created_at:
+          type: string
+          format: date-time
+
+    Zone:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        deleted_at:
+          type: ["string", "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Ward:
+      type: object
+      properties:
+        id:
+          type: integer
+        zones_id:
+          type: integer
+        name:
+          type: string
+        zone_name:
+          type: string
+        deleted_at:
+          type: ["string", "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UnderpassHistory:
+      type: object
+      properties:
+        id:
+          type: integer
+        u_id:
+          type: integer
+        percentage:
+          type: ["number", "null"]
+        barrier_status:
+          type: ["string", "null"]
+        lidar_distance:
+          type: ["number", "null"]
+        submersible_value:
+          type: ["number", "null"]
+        water_level:
+          type: number
+        created_at:
+          type: string
+          format: date-time
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 6
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+          maxLength: 255
+        email:
+          type: string
+          format: email
+        mobile_no:
+          type: string
+        password:
+          type: string
+          minLength: 6
+        role:
+          type: string
+          enum: [SuperAdmin, Municipality, Visitor, Underpass]
+          default: Visitor
+
+    ChangeBarrierRequest:
+      type: object
+      required: [device_id, action]
+      properties:
+        underpass_id:
+          oneOf:
+            - type: integer
+            - type: string
+        device_id:
+          oneOf:
+            - type: integer
+            - type: string
+        action:
+          type: string
+          enum: [up, down]
+
+    BindMacRequest:
+      type: object
+      required: [underpass_ids, mac_id]
+      properties:
+        underpass_ids:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+        mac_id:
+          type: string
+
+    Camera:
+      type: object
+      properties:
+        id:
+          type: integer
+        label:
+          type: string
+        rtsp_url:
+          type: string
+
+    BarrierAction:
+      type: object
+      properties:
+        action:
+          type: ["string", "null"]
+          enum: [up, down, null]
+        device_id:
+          type: integer
+        is_ota:
+          type: integer
+        is_calibrate:
+          type: integer
+        is_lidar:
+          type: integer
+
+    IotUpdateRequest:
+      type: object
+      properties:
+        device_id:
+          oneOf:
+            - type: string
+            - type: integer
+        mac_id:
+          type: string
+        percentage:
+          type: number
+        barrier_status:
+          type: string
+        lidar_distance:
+          type: number
+        submersible_value:
+          type: number
+        slaves:
+          type: array
+        version:
+          type: integer
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+paths:
+  # Health
+  /health:
+    get:
+      summary: Health check
+      description: Returns server health status and current timestamp
+      operationId: healthCheck
+      tags: [System]
+      responses:
+        '200':
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  # Auth
+  /api/register:
+    post:
+      summary: Register a new user
+      description: Creates a new user account with the specified role (defaults to Visitor)
+      operationId: register
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                      user:
+                        $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+
+  /api/login:
+    post:
+      summary: Authenticate user
+      description: Login with email and password, returns JWT token
+      operationId: login
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    enum: [true]
+                  data:
+                    type: object
+                    properties:
+                      token:
+                        type: string
+                      user:
+                        $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/me:
+    get:
+      summary: Get current user
+      description: Returns the authenticated user's profile information
+      operationId: getMe
+      tags: [Auth]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Current user data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/logout:
+    get:
+      summary: Logout user
+      description: Invalidates the current session on the client side
+      operationId: logout
+      tags: [Auth]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logged out successfully
+
+  # Profile
+  /api/profile:
+    get:
+      summary: Get profile
+      description: Returns the authenticated user's profile
+      operationId: getProfile
+      tags: [Profile]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Profile data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    put:
+      summary: Update profile
+      description: Updates the authenticated user's name and/or mobile number
+      operationId: updateProfile
+      tags: [Profile]
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  maxLength: 255
+                mobile_no:
+                  type: string
+      responses:
+        '200':
+          description: Profile updated
+
+  /api/profile/avatar:
+    post:
+      summary: Upload avatar
+      description: Uploads a profile avatar image (max 2MB)
+      operationId: uploadAvatar
+      tags: [Profile]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Avatar updated
+
+  /api/profile/change-password:
+    post:
+      summary: Change password
+      description: Changes the authenticated user's password
+      operationId: changePassword
+      tags: [Profile]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password:
+                  type: string
+                new_password:
+                  type: string
+                  minLength: 6
+      responses:
+        '200':
+          description: Password changed
+        '400':
+          description: Current password is incorrect
+
+  # Underpasses
+  /api/underpasses:
+    get:
+      summary: List underpasses
+      description: Returns all underpasses with enriched zone/ward/camera data and barrier status display
+      operationId: listUnderpasses
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of underpasses
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Underpass'
+    post:
+      summary: Create underpass
+      description: Creates a new underpass record (SuperAdmin only)
+      operationId: createUnderpass
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                underpass_name:
+                  type: string
+                device_id:
+                  type: string
+                mac_id:
+                  type: string
+                zones_id:
+                  type: integer
+                ward_id:
+                  type: integer
+                latitude:
+                  type: string
+                longitude:
+                  type: string
+                height:
+                  type: string
+                rtsp_url:
+                  type: string
+      responses:
+        '200':
+          description: Underpass created
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/underpasses/{id}:
+    get:
+      summary: Get underpass
+      description: Returns a single underpass by ID with enriched data
+      operationId: getUnderpass
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Underpass data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Update underpass
+      description: Updates an underpass record (SuperAdmin only)
+      operationId: updateUnderpass
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Underpass updated
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      summary: Delete underpass (soft)
+      description: Soft-deletes an underpass by setting deleted_at (SuperAdmin only)
+      operationId: deleteUnderpass
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Underpass deleted
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/underpasses/{id}/history:
+    get:
+      summary: Get underpass history
+      description: Returns paginated sensor history for a specific underpass with optional date filtering
+      operationId: getUnderpassHistory
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Paginated history with computed water levels
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse'
+
+  /api/underpasses/error-history/list:
+    get:
+      summary: List error history
+      description: Returns paginated error history (records with water level errors) across all underpasses
+      operationId: listErrorHistory
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: underpass_id
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Paginated error history
+
+  /api/underpasses/{id}/chart-data:
+    get:
+      summary: Get chart data
+      description: Returns resampled time-series sensor data for charts with configurable interval
+      operationId: getChartData
+      tags: [Underpasses]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: interval
+          in: query
+          schema:
+            type: integer
+            default: 5
+            description: Resampling interval in minutes
+      responses:
+        '200':
+          description: Resampled time-series data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        time:
+                          type: integer
+                          description: Unix timestamp in ms
+                        avg_percentage:
+                          type: ["number", "null"]
+                        lidar_distance:
+                          type: ["number", "null"]
+                        barrier_status:
+                          type: ["string", "null"]
+                        submersible_value:
+                          type: ["number", "null"]
+
+  # Zones
+  /api/zones:
+    get:
+      summary: List zones
+      description: Returns all zones (non-deleted)
+      operationId: listZones
+      tags: [Zones]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of zones
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Zone'
+    post:
+      summary: Create zone
+      description: Creates a new zone (SuperAdmin only)
+      operationId: createZone
+      tags: [Zones]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 255
+      responses:
+        '200':
+          description: Zone created
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/zones/{id}:
+    get:
+      summary: Get zone
+      description: Returns a single zone by ID
+      operationId: getZone
+      tags: [Zones]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Zone data
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Update zone
+      description: Updates a zone (SuperAdmin only)
+      operationId: updateZone
+      tags: [Zones]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Zone updated
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      summary: Delete zone (soft)
+      description: Soft-deletes a zone if it has no associated wards (SuperAdmin only)
+      operationId: deleteZone
+      tags: [Zones]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Zone deleted
+        '400':
+          description: Cannot delete zone with associated wards
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # Wards
+  /api/wards:
+    get:
+      summary: List wards
+      description: Returns all wards with zone names
+      operationId: listWards
+      tags: [Wards]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of wards
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    post:
+      summary: Create ward
+      description: Creates a new ward in a zone (SuperAdmin only)
+      operationId: createWard
+      tags: [Wards]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [zones_id, name]
+              properties:
+                zones_id:
+                  type: integer
+                name:
+                  type: string
+                  maxLength: 255
+      responses:
+        '200':
+          description: Ward created
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/wards/by-zone/{zone_id}:
+    get:
+      summary: List wards by zone
+      description: Returns all wards belonging to a specific zone
+      operationId: listWardsByZone
+      tags: [Wards]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: zone_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: List of wards
+
+  /api/wards/{id}:
+    get:
+      summary: Get ward
+      description: Returns a single ward by ID
+      operationId: getWard
+      tags: [Wards]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Ward data
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Update ward
+      description: Updates a ward (SuperAdmin only)
+      operationId: updateWard
+      tags: [Wards]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Ward updated
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      summary: Delete ward (soft)
+      description: Soft-deletes a ward if it has no associated underpasses (SuperAdmin only)
+      operationId: deleteWard
+      tags: [Wards]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Ward deleted
+        '400':
+          description: Cannot delete ward with associated underpasses
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  # Users
+  /api/users:
+    get:
+      summary: List users
+      description: Returns paginated list of users with optional role/search filter (SuperAdmin only)
+      operationId: listUsers
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 100
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [SuperAdmin, Municipality, Visitor, Underpass]
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Paginated list of users with underpass assignments
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedResponse'
+    post:
+      summary: Create user
+      description: Creates a new user with optional underpass assignments (SuperAdmin only)
+      operationId: createUser
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password, role]
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                mobile_no:
+                  type: string
+                password:
+                  type: string
+                  minLength: 6
+                role:
+                  type: string
+                  enum: [SuperAdmin, Municipality, Visitor, Underpass]
+                underpass_ids:
+                  type: array
+                  items:
+                    type: integer
+                is_active:
+                  type: boolean
+      responses:
+        '200':
+          description: User created
+        '400':
+          description: Email already registered
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/users/underpass-list:
+    get:
+      summary: Get underpass list for user management
+      description: Returns a simple list of underpass IDs and names for user assignment forms
+      operationId: getUnderpassList
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of underpasses (id, underpass_name)
+
+  /api/users/{id}:
+    get:
+      summary: Get user
+      description: Returns a single user with underpass assignments
+      operationId: getUser
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User data with underpasses
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      summary: Update user
+      description: Updates a user's details and underpass assignments (SuperAdmin only)
+      operationId: updateUser
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User updated
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      summary: Delete user (soft)
+      description: Soft-deletes a user (SuperAdmin only)
+      operationId: deleteUser
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User deleted
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/users/{id}/toggle-active:
+    post:
+      summary: Toggle user active status
+      description: Toggles a user's is_active flag (SuperAdmin only)
+      operationId: toggleUserActive
+      tags: [Users]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User status toggled
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # MAC Binding
+  /api/mac-binding:
+    get:
+      summary: List MAC bindings
+      description: Returns all underpasses and MAC devices for binding management (SuperAdmin only)
+      operationId: listMacBindings
+      tags: [MAC Binding]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: MAC binding data (underpasses + macdevices)
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/mac-binding/bind:
+    post:
+      summary: Bind MAC to underpasses
+      description: Assigns a MAC ID to one or more underpasses (SuperAdmin only)
+      operationId: bindMac
+      tags: [MAC Binding]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BindMacRequest'
+      responses:
+        '200':
+          description: MAC bound successfully
+        '400':
+          description: MAC already assigned
+
+  /api/mac-binding/remove:
+    post:
+      summary: Remove MAC binding
+      description: Removes MAC binding from a specific underpass or all underpasses with a MAC ID (SuperAdmin only)
+      operationId: removeMacBinding
+      tags: [MAC Binding]
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                underpass_id:
+                  type: integer
+                mac_id:
+                  type: string
+      responses:
+        '200':
+          description: MAC binding removed
+
+  /api/mac-binding/macdevice/{id}:
+    delete:
+      summary: Delete MAC device
+      description: Soft-deletes a MAC device record (SuperAdmin only)
+      operationId: deleteMacDevice
+      tags: [MAC Binding]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: MAC device deleted
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # OTA
+  /api/ota:
+    get:
+      summary: List OTA data
+      description: Returns all underpasses with OTA status and MAC devices
+      operationId: listOtaData
+      tags: [OTA]
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: OTA data (underpasses + macdevices)
+
+  /api/ota/upload:
+    post:
+      summary: Upload OTA firmware
+      description: Uploads a firmware binary file (.bin/.hex) and triggers OTA update for specified devices (SuperAdmin only)
+      operationId: uploadOtaFirmware
+      tags: [OTA]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                device_id:
+                  type: string
+                mac_ids:
+                  oneOf:
+                    - type: string
+                    - type: array
+                      items:
+                        type: string
+      responses:
+        '200':
+          description: OTA file uploaded
+        '400':
+          description: No file uploaded or invalid file type
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/ota/reset/{id}:
+    post:
+      summary: Reset OTA status
+      description: Resets the OTA status for a specific underpass (SuperAdmin only)
+      operationId: resetOtaStatus
+      tags: [OTA]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OTA status reset
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/ota/calibrate:
+    post:
+      summary: Set/reset calibration
+      description: Enables or disables calibration requirement for an underpass (SuperAdmin only)
+      operationId: calibrateUnderpass
+      tags: [OTA]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [underpass_id, action]
+              properties:
+                underpass_id:
+                  type: integer
+                action:
+                  type: string
+                  enum: [set, reset]
+      responses:
+        '200':
+          description: Calibration status updated
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/ota/lidar-calibrate:
+    post:
+      summary: Set/reset LiDAR calibration
+      description: Enables or disables LiDAR calibration for an underpass (SuperAdmin only)
+      operationId: lidarCalibrateUnderpass
+      tags: [OTA]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [underpass_id, action]
+              properties:
+                underpass_id:
+                  type: integer
+                action:
+                  type: string
+                  enum: [set, reset]
+      responses:
+        '200':
+          description: LiDAR calibration status updated
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # Streaming
+  /api/stream/start:
+    post:
+      summary: Start RTSP stream
+      description: Starts an FFmpeg HLS transcoding process for a camera's RTSP feed
+      operationId: startStream
+      tags: [Streaming]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [underpassId, cameraId]
+              properties:
+                underpassId:
+                  type: integer
+                  description: Underpass ID (also accepts userpassId)
+                cameraId:
+                  type: integer
+      responses:
+        '200':
+          description: Stream started successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  stream_url:
+                    type: string
+                    description: HLS manifest URL
+        '400':
+          description: Invalid IDs or RTSP URL
+        '404':
+          description: Camera not found
+        '500':
+          description: FFmpeg process failed to start
+
+  /api/stream/heartbeat:
+    post:
+      summary: Stream heartbeat
+      description: Keeps a stream alive by updating its heartbeat timestamp and checks FFmpeg health
+      operationId: streamHeartbeat
+      tags: [Streaming]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [underpassId, cameraId]
+              properties:
+                underpassId:
+                  type: integer
+                cameraId:
+                  type: integer
+      responses:
+        '200':
+          description: Heartbeat acknowledged
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  stream_alive:
+                    type: boolean
+
+  /api/stream/stop:
+    post:
+      summary: Stop stream
+      description: Stops one or all camera streams for an underpass
+      operationId: stopStream
+      tags: [Streaming]
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                underpassId:
+                  type: integer
+                cameraId:
+                  type: integer
+                cameraIds:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: Stream stopped
+
+  /api/stream/status/{underpassId}/{cameraId}:
+    get:
+      summary: Get stream status
+      description: Returns the current status of a camera stream including FFmpeg process health and manifest state
+      operationId: getStreamStatus
+      tags: [Streaming]
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: underpassId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: cameraId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Stream status details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      camera_id:
+                        type: integer
+                      underpass_id:
+                        type: integer
+                      is_streaming:
+                        type: boolean
+                      process_alive:
+                        type: boolean
+                      pid:
+                        type: ["integer", "null"]
+                      manifest_exists:
+                        type: boolean
+                      directory_exists:
+                        type: boolean
+                      last_heartbeat:
+                        type: ["integer", "null"]
+                      age_seconds:
+                        type: ["integer", "null"]
+
+  # IoT Webhooks (Device → Server)
+  /update-underpass:
+    post:
+      summary: IoT update (legacy)
+      description: Legacy endpoint for IoT devices to update sensor data by device_id
+      operationId: iotUpdateLegacy
+      tags: [IoT Webhooks]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IotUpdateRequest'
+      responses:
+        '200':
+          description: Device updated
+        '404':
+          description: Device not found
+
+  /update-underpass-new:
+    post:
+      summary: IoT update by MAC
+      description: Updates sensor data and creates history record using MAC ID lookup
+      operationId: iotUpdateByMac
+      tags: [IoT Webhooks]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IotUpdateRequest'
+      responses:
+        '200':
+          description: Device updated
+        '404':
+          description: Underpass not found for MAC
+
+  /update-underpass-new-v2:
+    post:
+      summary: IoT update (secured)
+      description: Updates sensor data with X-API-Key authentication (version 2)
+      operationId: iotUpdateSecured
+      tags: [IoT Webhooks]
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IotUpdateRequest'
+      responses:
+        '200':
+          description: Device updated
+        '404':
+          description: Underpass not found
+
+  /ota-status-update:
+    post:
+      summary: OTA status update
+      description: IoT device reports OTA firmware update status
+      operationId: otaStatusUpdate
+      tags: [IoT Webhooks]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                device_id:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                ota_status:
+                  type: integer
+                barrier_status:
+                  type: string
+                percentage:
+                  type: number
+                lidar_distance:
+                  type: number
+                submersible_value:
+                  type: number
+                action:
+                  type: boolean
+                slaves:
+                  type: array
+      responses:
+        '200':
+          description: OTA status recorded
+
+  /calibrate-status-update:
+    post:
+      summary: Calibration status update
+      description: IoT device reports calibration status
+      operationId: calibrateStatusUpdate
+      tags: [IoT Webhooks]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                device_id:
+                  type: string
+                is_calibrate_required:
+                  type: integer
+                calibrate_data:
+                  type: integer
+      responses:
+        '200':
+          description: Calibration status recorded
+
+  /lidar-calibrate-status-update:
+    post:
+      summary: LiDAR calibration status update
+      description: IoT device reports LiDAR calibration status
+      operationId: lidarCalibrateStatusUpdate
+      tags: [IoT Webhooks]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                device_id:
+                  type: string
+                is_lidar:
+                  type: integer
+                lidar_calibrate_data:
+                  type: integer
+      responses:
+        '200':
+          description: LiDAR calibration status recorded
+
+  /update-device-mac:
+    post:
+      summary: Update device MAC
+      description: IoT device registers or updates its MAC address binding
+      operationId: updateDeviceMac
+      tags: [IoT Webhooks]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [device_id, mac_id]
+              properties:
+                device_id:
+                  type: string
+                mac_id:
+                  type: string
+      responses:
+        '200':
+          description: MAC updated
+        '404':
+          description: Device not found
+
+  # Barrier Control
+  /get-barrier-status/{device_id}:
+    get:
+      summary: Poll barrier status by device ID
+      description: IoT device polls for pending barrier commands by device_id (increments count atomically)
+      operationId: getBarrierStatusByDeviceId
+      tags: [Barrier Control]
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Barrier command (or null) and device status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BarrierAction'
+
+  /get-barrier-status-new/{mac_id}:
+    get:
+      summary: Poll barrier status by MAC ID
+      description: IoT device polls for pending barrier commands by MAC ID
+      operationId: getBarrierStatusByMacId
+      tags: [Barrier Control]
+      parameters:
+        - name: mac_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Barrier command and OTA/calibrate status
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /get-manual-barrier-status/{mac_id}:
+    get:
+      summary: Poll manual barrier status (read-only)
+      description: IoT device polls for pending barrier commands without consuming them
+      operationId: getManualBarrierStatus
+      tags: [Barrier Control]
+      parameters:
+        - name: mac_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Barrier command (null-safe) and device status
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /clear-manual-barrier-status:
+    post:
+      summary: Acknowledge barrier command
+      description: IoT device acknowledges a barrier command, incrementing its consumption count
+      operationId: clearManualBarrierStatus
+      tags: [Barrier Control]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mac_id, action]
+              properties:
+                mac_id:
+                  type: string
+                action:
+                  type: string
+                  enum: [up, down]
+      responses:
+        '200':
+          description: Command acknowledged
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /change-barrier:
+    post:
+      summary: Trigger manual barrier
+      description: Admin triggers a manual barrier open/close command (authenticated)
+      operationId: changeBarrier
+      tags: [Barrier Control]
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeBarrierRequest'
+      responses:
+        '200':
+          description: Command sent
+
+

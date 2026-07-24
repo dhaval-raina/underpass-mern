@@ -3,6 +3,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from '@/components/ui/button';
 
+/** Props for the ConfirmDialog modal. */
 interface ConfirmDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -15,6 +16,10 @@ interface ConfirmDialogProps {
   loading?: boolean;
 }
 
+/**
+ * Accessible confirmation dialog built on Base UI Dialog.
+ * Supports destructive variant and loading state (disables buttons while submitting).
+ */
 export function ConfirmDialog({
   open,
   onOpenChange,

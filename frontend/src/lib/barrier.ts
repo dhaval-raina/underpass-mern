@@ -1,9 +1,11 @@
+/** Check if a single barrier status code/label indicates a closed state. */
 export function isStatusClosed(status: string | number | null | undefined): boolean {
   if (status === null || status === undefined) return false;
   const s = String(status).toLowerCase().trim();
   return s === '2' || s === 'closed' || s === 'down';
 }
 
+/** Determine whether an underpass is closed based on barrier status and slaves. */
 export function isUnderpassClosed(
   barrierStatus: string | null | undefined,
   slaves: any[] | null | undefined

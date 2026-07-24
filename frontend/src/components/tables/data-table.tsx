@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
 import { useState, useCallback, useMemo } from 'react';
 
+/** Props for a generic, feature-rich data table built on @tanstack/react-table. */
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
@@ -39,6 +40,14 @@ interface DataTableProps<TData, TValue> {
   emptyMessage?: string;
 }
 
+/**
+ * Generic data table component with sorting, pagination, row selection, column visibility, and loading state.
+ * - Supports both controlled and uncontrolled sorting/selection/column-visibility
+ * - Skeleton rows shown during loading
+ * - Pagination with page size selector, ellipsized page numbers, and prev/next buttons
+ * - Optional checkbox-based row selection (prepended as first column)
+ * - Optional column visibility toggle dropdown
+ */
 export function DataTable<TData, TValue>({
   columns,
   data,

@@ -12,8 +12,10 @@ import { NotFoundError } from '../utils/errors';
 
 const router = Router();
 
+/** Directory where OTA firmware files are stored. */
 const OTA_DIR = path.join(process.cwd(), 'public', 'ota');
 
+/** Multer disk storage config for OTA file uploads. */
 const storage = multer.diskStorage({
   destination: (_req, _file, cb) => {
     cb(null, path.join(process.cwd(), 'public', 'uploads'));
@@ -23,6 +25,10 @@ const storage = multer.diskStorage({
   },
 });
 
+/**
+ * Multer upload middleware for OTA files.
+ * Accepts .bin and .hex files up to 50 MB.
+ */
 const upload = multer({
   storage,
   limits: { fileSize: 50 * 1024 * 1024 },
@@ -36,6 +42,12 @@ const upload = multer({
   },
 });
 
+/**
+ * GET /
+ * List all underpasses and MAC devices for OTA management UI.
+ * Auth: authenticated
+ * Success 200: { underpasses, macdevices }
+ */
 router.get(
   '/',
   authenticate,
@@ -55,6 +67,13 @@ router.get(
   })
 );
 
+/**
+ * POST /upload
+ * Upload a firmware file (.bin/.hex) and trigger OTA update for specified devices.
+ * Auth: SuperAdmin
+ * Body: multipart/form-data with "file", plus device_id or mac_ids
+ * Success 200: message
+ */
 router.post(
   '/upload',
   authenticate,
@@ -92,6 +111,14 @@ router.post(
   })
 );
 
+/**
+ * POST /reset/:id
+ * Reset OTA status for a specific underpass.
+ * Auth: SuperAdmin
+ * Params: id
+ * Success 200: message
+ * Errors: 404 if underpass not found
+ */
 router.post(
   '/reset/:id',
   authenticate,
@@ -108,6 +135,14 @@ router.post(
   })
 );
 
+/**
+ * POST /calibrate
+ * Enable or disable calibration requirement for an underpass.
+ * Auth: SuperAdmin
+ * Body: { underpass_id, action: 'set'|'reset' }
+ * Success 200: message
+ * Errors: 404 if underpass not found
+ */
 router.post(
   '/calibrate',
   authenticate,
@@ -128,6 +163,14 @@ router.post(
   })
 );
 
+/**
+ * POST /lidar-calibrate
+ * Enable or disable LiDAR calibration for an underpass.
+ * Auth: SuperAdmin
+ * Body: { underpass_id, action: 'set'|'reset' }
+ * Success 200: message
+ * Errors: 404 if underpass not found
+ */
 router.post(
   '/lidar-calibrate',
   authenticate,

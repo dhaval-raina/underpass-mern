@@ -9,10 +9,17 @@ import { NotFoundError } from '../utils/errors';
 
 const router = Router();
 
+/** Validates zone creation/update request body. */
 const zoneSchema = z.object({
   name: z.string().min(1, 'Name is required').max(255),
 });
 
+/**
+ * GET /
+ * List all non-deleted zones.
+ * Auth: authenticated
+ * Success 200: zone[]
+ */
 router.get(
   '/',
   authenticate,
@@ -25,6 +32,14 @@ router.get(
   })
 );
 
+/**
+ * GET /:id
+ * Get a single zone by ID.
+ * Auth: authenticated
+ * Params: id
+ * Success 200: zone
+ * Errors: 404 if not found
+ */
 router.get(
   '/:id',
   authenticate,
@@ -36,6 +51,13 @@ router.get(
   })
 );
 
+/**
+ * POST /
+ * Create a new zone.
+ * Auth: SuperAdmin
+ * Body: { name }
+ * Success 201: created zone
+ */
 router.post(
   '/',
   authenticate,
@@ -47,6 +69,14 @@ router.post(
   })
 );
 
+/**
+ * PUT /:id
+ * Update an existing zone name.
+ * Auth: SuperAdmin
+ * Params: id
+ * Body: { name }
+ * Success 200: updated zone
+ */
 router.put(
   '/:id',
   authenticate,
@@ -62,6 +92,14 @@ router.put(
   })
 );
 
+/**
+ * DELETE /:id
+ * Soft-delete a zone. Fails if zone has associated wards.
+ * Auth: SuperAdmin
+ * Params: id
+ * Success 200: message
+ * Errors: 400 if zone has associated wards
+ */
 router.delete(
   '/:id',
   authenticate,
