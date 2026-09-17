@@ -26,7 +26,9 @@ function wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  window.sessionStorage.clear();
   vi.clearAllMocks();
+  vi.mocked(api.get).mockResolvedValue({ data: null });
 });
 
 describe('useAuth', () => {
@@ -38,8 +40,8 @@ describe('useAuth', () => {
   });
 
   it('login sets user and token', async () => {
-    const userData = { id: '1', name: 'Admin', email: 'admin@test.com', role: 'SuperAdmin' as const };
-    vi.mocked(api.post).mockResolvedValue({ data: { token: 'jwt-token', user: userData } });
+    const userData = { id: 1, name: 'Admin', email: 'admin@test.com', role: 'SuperAdmin' as const };
+    vi.mocked(api.post).mockResolvedValue({ data: { data: { token: 'jwt-token', user: userData } } });
 
     const { result } = renderHook(() => useAuth(), { wrapper });
     await act(async () => {
@@ -51,7 +53,7 @@ describe('useAuth', () => {
   });
 
   it('logout clears user and token', async () => {
-    vi.mocked(api.post).mockResolvedValue({ data: { token: 'jwt', user: { id: '1', name: 'A', email: 'a@b.com', role: 'SuperAdmin' as const } } });
+    vi.mocked(api.post).mockResolvedValue({ data: { data: { token: 'jwt', user: { id: 1, name: 'A', email: 'a@b.com', role: 'SuperAdmin' as const } } } });
     const { result } = renderHook(() => useAuth(), { wrapper });
     await act(async () => result.current.login('a@b.com', 'p'));
     act(() => result.current.logout());

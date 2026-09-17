@@ -33,6 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .get('/api/me')
         .then((res) => setUser(res.data))
         .catch(() => {
+          setToken(null);
+          setUser(null);
           localStorage.removeItem('token');
           sessionStorage.removeItem('token');
           setAuthToken(null);

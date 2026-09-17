@@ -168,13 +168,21 @@ model UnderpassUser {
   @@map("underpass_user")
 }
 
+enum users_role {
+  SuperAdmin
+  Municipality
+  Visitor
+  Guest
+  Underpass
+}
+
 model User {
   id                 Int       @id @default(autoincrement())
   name               String    @db.VarChar(255)
   email              String    @unique @db.VarChar(255)
   mobile_no          String?   @unique @db.VarChar(255)
   profile_image      String?   @db.VarChar(255)
-  role               String    @default("Visitor") @db.VarChar(50)
+  role               users_role @default(Visitor)
   municipality_id    Int?
   underpass_id       Int?
   email_verified_at  DateTime?
