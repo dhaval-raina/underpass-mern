@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, User } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
 export default function ProfilePage() {
   const { data: profile, isLoading } = useProfile();
@@ -58,29 +58,34 @@ export default function ProfilePage() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="size-4 animate-spin text-muted-foreground" strokeWidth={1.5} />
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center gap-3">
-        <User className="h-6 w-6" />
-        <h1 className="text-3xl font-bold">Profile</h1>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <h1 className="text-3xl font-medium leading-tight text-foreground">Profile</h1>
 
       {message && (
-        <div className="bg-green-50 dark:bg-green-950 border border-green-200 dark:border-green-800 text-green-700 dark:text-green-400 px-4 py-3 rounded-md text-sm">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm text-foreground">
+          <span className="size-1.5 shrink-0 rounded-full bg-positive" aria-hidden />
           {message}
         </div>
       )}
       {error && (
-        <div className="bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-400 px-4 py-3 rounded-md text-sm">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm text-destructive">
+          <span className="size-1.5 shrink-0 rounded-full bg-destructive" aria-hidden />
           {error}
         </div>
       )}
 
       <Card>
-        <CardHeader><CardTitle>Personal Information</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-base font-medium">Personal information</CardTitle>
+        </CardHeader>
         <CardContent>
           <form onSubmit={handleProfileUpdate} className="space-y-4">
             <div className="space-y-2">
@@ -92,36 +97,38 @@ export default function ProfilePage() {
               <Input id="email" value={profile?.email || ''} disabled className="bg-muted" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="mobile">Mobile No</Label>
+              <Label htmlFor="mobile">Mobile number</Label>
               <Input id="mobile" value={mobileNo} onChange={(e) => setMobileNo(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>Role</Label>
               <Input value={profile?.role || ''} disabled className="bg-muted" />
             </div>
-            <Button type="submit" disabled={updateProfile.isPending}>
-              {updateProfile.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Changes
+            <Button type="submit" size="lg" disabled={updateProfile.isPending}>
+              {updateProfile.isPending && <Loader2 className="animate-spin" strokeWidth={1.5} />}
+              Save changes
             </Button>
           </form>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle>Change Password</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle className="text-base font-medium">Change password</CardTitle>
+        </CardHeader>
         <CardContent>
           <form onSubmit={handlePasswordChange} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="current_password">Current Password</Label>
+              <Label htmlFor="current_password">Current password</Label>
               <Input id="current_password" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="new_password">New Password</Label>
+              <Label htmlFor="new_password">New password</Label>
               <Input id="new_password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
             </div>
-            <Button type="submit" disabled={changePassword.isPending}>
-              {changePassword.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Change Password
+            <Button type="submit" size="lg" disabled={changePassword.isPending}>
+              {changePassword.isPending && <Loader2 className="animate-spin" strokeWidth={1.5} />}
+              Change password
             </Button>
           </form>
         </CardContent>

@@ -12,6 +12,7 @@ import {
   ResponsiveContainer,
   Legend,
 } from 'recharts';
+import { chartAxis, chartTooltip } from '@/components/charts/water-level';
 import { format } from 'date-fns';
 
 interface HistoryChartProps {
@@ -38,9 +39,9 @@ export function HistoryChart({ data, loading }: HistoryChartProps) {
   if (loading) {
     return (
       <Card>
-        <CardHeader><CardTitle className="text-sm">Water Level History</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-sm">Water level history</CardTitle></CardHeader>
         <CardContent>
-          <div className="h-64 animate-pulse rounded-md bg-muted" />
+          <div className="h-64 animate-pulse rounded-lg bg-muted" />
         </CardContent>
       </Card>
     );
@@ -49,7 +50,7 @@ export function HistoryChart({ data, loading }: HistoryChartProps) {
   if (chartData.length === 0) {
     return (
       <Card>
-        <CardHeader><CardTitle className="text-sm">Water Level History</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-sm">Water level history</CardTitle></CardHeader>
         <CardContent>
           <p className="text-sm text-muted-foreground text-center py-12">No history data available</p>
         </CardContent>
@@ -60,34 +61,28 @@ export function HistoryChart({ data, loading }: HistoryChartProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm">Water Level History (Last 50 records)</CardTitle>
+        <CardTitle className="text-sm">Water level, last 50 readings</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={256}>
           <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-            <XAxis dataKey="time" tick={{ fontSize: 11 }} className="text-muted-foreground" />
-            <YAxis className="text-muted-foreground" />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: 'hsl(var(--popover))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: 'var(--radius)',
-              }}
-            />
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="time" {...chartAxis} minTickGap={24} />
+            <YAxis {...chartAxis} />
+            <Tooltip {...chartTooltip} />
             <Legend />
             <Line
               type="monotone"
               dataKey="waterLevel"
-              stroke="#3b82f6"
-              name="Water Level %"
+              stroke="var(--brand)"
+              name="Water level %"
               dot={false}
               strokeWidth={2}
             />
             <Line
               type="monotone"
               dataKey="lidar"
-              stroke="#8b5cf6"
+              stroke="var(--chart-3)"
               name="LiDAR (cm)"
               dot={false}
               strokeWidth={2}

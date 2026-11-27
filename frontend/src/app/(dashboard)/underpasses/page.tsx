@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { useUnderpasses } from '@/hooks/use-underpasses';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { DataTable } from '@/components/tables/data-table';
 import { columns } from '@/components/tables/underpass-columns';
 import { Search, Plus } from 'lucide-react';
@@ -29,23 +29,34 @@ export default function UnderpassesPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-3xl font-bold">Underpasses</h1>
-        <Link href="/underpasses/new">
-          <Button><Plus className="mr-2 h-4 w-4" /> New Underpass</Button>
+        <h1 className="text-3xl font-medium leading-tight text-foreground">Underpasses</h1>
+        <Link href="/underpasses/new" className={buttonVariants({ size: 'lg' })}>
+          <Plus strokeWidth={1.5} /> New underpass
         </Link>
       </div>
 
       <Card>
         <CardHeader>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle>All Underpasses</CardTitle>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-baseline gap-2">
+              <CardTitle className="text-base font-medium">All underpasses</CardTitle>
+              {!isLoading && (
+                <span className="font-mono text-xs text-muted-foreground">
+                  {filtered.length} of {underpasses?.length ?? 0}
+                </span>
+              )}
+            </div>
             <div className="relative w-full sm:w-72">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.5}
+              />
               <Input
-                placeholder="Search name, device, zone..."
+                placeholder="Search"
+                aria-label="Search by name, device ID, MAC or zone"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-8"
+                className="h-9 pl-9 text-sm"
               />
             </div>
           </div>

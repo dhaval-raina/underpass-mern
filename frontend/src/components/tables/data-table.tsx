@@ -18,8 +18,13 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { ArrowUpDown, ArrowUp, ArrowDown, ChevronLeft, ChevronRight, Columns3 } from 'lucide-react';
 import { useState, useCallback, useMemo } from 'react';
+
+/** Native checkbox styled to the accent, with a visible keyboard focus ring. */
+const checkboxClass =
+  'size-4 cursor-pointer rounded border-input accent-brand outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** Props for a generic, feature-rich data table built on @tanstack/react-table. */
 interface DataTableProps<TData, TValue> {
@@ -63,7 +68,7 @@ export function DataTable<TData, TValue>({
   onRowSelectionChange,
   controlledColumnVisibility,
   onColumnVisibilityChange,
-  emptyMessage = 'No results found.',
+  emptyMessage = 'No results found',
 }: DataTableProps<TData, TValue>) {
   const [internalSorting, setInternalSorting] = useState<SortingState>([]);
   const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
@@ -123,7 +128,7 @@ export function DataTable<TData, TValue>({
             <input
               ref={ref}
               type="checkbox"
-              className="h-4 w-4 rounded border-gray-300 cursor-pointer"
+              className={checkboxClass}
               checked={table.getIsAllRowsSelected()}
               onChange={table.getToggleAllRowsSelectedHandler()}
               aria-label="Select all rows"
@@ -133,7 +138,7 @@ export function DataTable<TData, TValue>({
         cell: ({ row }) => (
           <input
             type="checkbox"
-            className="h-4 w-4 rounded border-gray-300 cursor-pointer"
+            className={checkboxClass}
             checked={row.getIsSelected()}
             onChange={row.getToggleSelectedHandler()}
             aria-label={`Select row ${row.id}`}
@@ -176,6 +181,9 @@ export function DataTable<TData, TValue>({
   const startRow = pageIndex * currentPageSize + 1;
   const endRow = Math.min((pageIndex + 1) * currentPageSize, totalRows);
 
+  const pageButtonClass = (active: boolean) =>
+    cn('tabular-nums', active ? 'bg-muted text-foreground' : 'text-muted-foreground');
+
   const renderPageNumbers = () => {
     const pages: React.ReactNode[] = [];
     const maxVisible = 5;
@@ -187,12 +195,12 @@ export function DataTable<TData, TValue>({
 
     if (start > 0) {
       pages.push(
-        <Button key="first" variant="outline" size="icon-xs" onClick={() => table.setPageIndex(0)} aria-label="First page">
+        <Button key="first" variant="ghost" size="icon-sm" className={pageButtonClass(false)} onClick={() => table.setPageIndex(0)} aria-label="First page">
           1
         </Button>
       );
       if (start > 1) {
-        pages.push(<span key="dots-start" className="px-1 text-muted-foreground">...</span>);
+        pages.push(<span key="dots-start" className="px-1 text-muted-foreground" aria-hidden>…</span>);
       }
     }
 
@@ -200,8 +208,9 @@ export function DataTable<TData, TValue>({
       pages.push(
         <Button
           key={i}
-          variant={i === pageIndex ? 'default' : 'outline'}
-          size="icon-xs"
+          variant="ghost"
+          size="icon-sm"
+          className={pageButtonClass(i === pageIndex)}
           onClick={() => table.setPageIndex(i)}
           aria-current={i === pageIndex ? 'page' : undefined}
           aria-label={`Page ${i + 1}`}
@@ -213,10 +222,10 @@ export function DataTable<TData, TValue>({
 
     if (end < pageCount) {
       if (end < pageCount - 1) {
-        pages.push(<span key="dots-end" className="px-1 text-muted-foreground">...</span>);
+        pages.push(<span key="dots-end" className="px-1 text-muted-foreground" aria-hidden>…</span>);
       }
       pages.push(
-        <Button key="last" variant="outline" size="icon-xs" onClick={() => table.setPageIndex(pageCount - 1)} aria-label="Last page">
+        <Button key="last" variant="ghost" size="icon-sm" className={pageButtonClass(false)} onClick={() => table.setPageIndex(pageCount - 1)} aria-label="Last page">
           {pageCount}
         </Button>
       );
@@ -228,19 +237,22 @@ export function DataTable<TData, TValue>({
   return (
     <div>
       {showColumnVisibility && (
-        <div className="flex justify-end mb-2">
+        <div className="mb-2 flex justify-end">
           <div className="relative group">
             <Button variant="outline" size="sm">
-              <Columns3 className="mr-2 h-4 w-4" /> Columns
+              <Columns3 strokeWidth={1.5} /> Columns
             </Button>
-            <div className="absolute right-0 top-full z-50 mt-1 hidden group-focus-within:block group-hover:block rounded-md border bg-popover p-2 shadow-md min-w-40">
+            <div className="absolute right-0 top-full z-50 mt-1 hidden min-w-40 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-[0_8px_24px_rgba(0,0,0,0.06)] group-focus-within:block group-hover:block">
               {table.getAllLeafColumns().map((column) => {
                 if (column.id === 'select') return null;
                 return (
-                  <label key={column.id} className="flex items-center gap-2 px-2 py-1.5 text-sm hover:bg-muted rounded cursor-pointer whitespace-nowrap">
+                  <label
+                    key={column.id}
+                    className="flex h-8 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-2 text-sm transition-colors duration-150 ease-ui hover:bg-muted has-focus-visible:bg-muted"
+                  >
                     <input
                       type="checkbox"
-                      className="h-4 w-4 rounded border-gray-300 cursor-pointer"
+                      className={checkboxClass}
                       checked={column.getIsVisible()}
                       onChange={column.getToggleVisibilityHandler()}
                     />
@@ -255,7 +267,7 @@ export function DataTable<TData, TValue>({
         </div>
       )}
 
-      <div className="rounded-md border overflow-x-auto">
+      <div className="overflow-x-auto rounded-lg border border-border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -263,10 +275,11 @@ export function DataTable<TData, TValue>({
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   const sortDirection = header.column.getIsSorted();
+                  const content = flexRender(header.column.columnDef.header, header.getContext());
                   return (
                     <TableHead
                       key={header.id}
-                      className={canSort ? 'cursor-pointer select-none' : ''}
+                      className={cn(canSort && 'cursor-pointer select-none', sortDirection && 'text-foreground')}
                       onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                       aria-sort={
                         sortDirection === 'asc'
@@ -277,19 +290,25 @@ export function DataTable<TData, TValue>({
                       }
                       style={{ width: header.getSize() !== 150 ? header.getSize() : undefined }}
                     >
-                      {header.isPlaceholder ? null : (
-                        <span className="inline-flex items-center gap-1">
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {canSort && (
-                            sortDirection === 'asc' ? (
-                              <ArrowUp className="h-3.5 w-3.5 shrink-0" />
-                            ) : sortDirection === 'desc' ? (
-                              <ArrowDown className="h-3.5 w-3.5 shrink-0" />
-                            ) : (
-                              <ArrowUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground/50" />
-                            )
+                      {header.isPlaceholder ? null : canSort ? (
+                        /* No handler of its own: clicks (and Enter/Space) bubble to the
+                           <th> onClick above, so sorting fires exactly once. The button
+                           only makes the header reachable and visibly focusable by keyboard. */
+                        <button
+                          type="button"
+                          className="-mx-1 inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1 font-medium outline-none transition-colors duration-150 ease-ui hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                        >
+                          {content}
+                          {sortDirection === 'asc' ? (
+                            <ArrowUp className="size-3.5 shrink-0 text-foreground" strokeWidth={1.5} />
+                          ) : sortDirection === 'desc' ? (
+                            <ArrowDown className="size-3.5 shrink-0 text-foreground" strokeWidth={1.5} />
+                          ) : (
+                            <ArrowUpDown className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.5} />
                           )}
-                        </span>
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">{content}</span>
                       )}
                     </TableHead>
                   );
@@ -300,20 +319,19 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {loading ? (
               Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
+                <TableRow key={i} className="hover:bg-transparent">
                   {allColumns.map((_, ci) => (
                     <TableCell key={ci}>
-                      <Skeleton className="h-5 w-full" />
+                      <Skeleton className="h-4 w-full" />
                     </TableCell>
                   ))}
                 </TableRow>
               ))
             ) : table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row, i) => (
+              table.getRowModel().rows.map((row) => (
                 <TableRow
                   key={row.id}
                   data-state={row.getIsSelected() && 'selected'}
-                  className={row.getIsSelected() ? 'bg-muted/50' : ''}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
@@ -323,11 +341,9 @@ export function DataTable<TData, TValue>({
                 </TableRow>
               ))
             ) : (
-              <TableRow>
+              <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={allColumns.length} className="h-32 text-center">
-                  <div className="flex flex-col items-center gap-1">
-                    <p className="text-muted-foreground">{emptyMessage}</p>
-                  </div>
+                  <p className="text-sm text-muted-foreground">{emptyMessage}</p>
                 </TableCell>
               </TableRow>
             )}
@@ -336,44 +352,49 @@ export function DataTable<TData, TValue>({
       </div>
 
       {totalRows > 0 && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between py-4">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>
-              Showing {startRow} to {endRow} of {totalRows} results
+        <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4 text-sm text-muted-foreground">
+            <span className="tabular-nums">
+              {startRow}–{endRow} of {totalRows}
             </span>
-            <select
-              className="h-8 rounded border border-input bg-background px-2 text-xs cursor-pointer"
-              value={currentPageSize}
-              onChange={(e) => table.setPageSize(Number(e.target.value))}
-              aria-label="Results per page"
-            >
-              {pageSizeOptions.map((size) => (
-                <option key={size} value={size}>
-                  {size} / page
-                </option>
-              ))}
-            </select>
+            <label className="flex items-center gap-2">
+              <span>Rows per page</span>
+              <select
+                className="h-8 cursor-pointer rounded-lg border border-input bg-transparent px-2 text-sm text-foreground tabular-nums outline-none transition-colors duration-150 ease-ui focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 [&>option]:bg-popover [&>option]:text-popover-foreground"
+                value={currentPageSize}
+                onChange={(e) => table.setPageSize(Number(e.target.value))}
+                aria-label="Rows per page"
+              >
+                {pageSizeOptions.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           <div className="flex items-center gap-1">
             <Button
-              variant="outline"
-              size="icon-xs"
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
               onClick={() => table.previousPage()}
               disabled={!table.getCanPreviousPage()}
               aria-label="Previous page"
             >
-              <ChevronLeft className="h-4 w-4" />
+              <ChevronLeft strokeWidth={1.5} />
             </Button>
             {renderPageNumbers()}
             <Button
-              variant="outline"
-              size="icon-xs"
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground"
               onClick={() => table.nextPage()}
               disabled={!table.getCanNextPage()}
               aria-label="Next page"
             >
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight strokeWidth={1.5} />
             </Button>
           </div>
         </div>

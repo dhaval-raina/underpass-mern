@@ -4,7 +4,9 @@ import { useUnderpasses } from '@/hooks/use-underpasses';
 import { UnderpassMap } from '@/components/map/underpass-map';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { RefreshCw, AlertCircle, MapPin, Wifi, WifiOff } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { RefreshCw, AlertCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export default function MapPage() {
   const { data: underpasses, isLoading, isError, refetch, isRefetching } = useUnderpasses();
@@ -15,12 +17,14 @@ export default function MapPage() {
 
   if (isError) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 gap-4">
-        <AlertCircle className="h-12 w-12 text-destructive" />
-        <p className="text-lg font-medium text-destructive">Failed to load underpasses</p>
-        <p className="text-sm text-muted-foreground">Please check your connection and try again</p>
-        <Button onClick={() => refetch()} variant="outline" disabled={isRefetching}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`} />
+      <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
+        <AlertCircle className="size-6 text-destructive" strokeWidth={1.5} />
+        <div className="space-y-1">
+          <p className="text-base font-medium text-foreground">Couldn&apos;t load underpasses</p>
+          <p className="text-sm text-muted-foreground">Check the connection and try again</p>
+        </div>
+        <Button onClick={() => refetch()} variant="outline" disabled={isRefetching} className="mt-2">
+          <RefreshCw className={cn(isRefetching && 'animate-spin')} strokeWidth={1.5} />
           Retry
         </Button>
       </div>
@@ -28,50 +32,50 @@ export default function MapPage() {
   }
 
   const stats = [
-    { title: 'Total Underpasses', value: totalUnderpasses, icon: MapPin, color: 'text-blue-600', bg: 'bg-blue-100' },
-    { title: 'Online', value: onlineCount, icon: Wifi, color: 'text-green-600', bg: 'bg-green-100' },
-    { title: 'Offline', value: totalUnderpasses - onlineCount, icon: WifiOff, color: 'text-red-600', bg: 'bg-red-100' },
-    { title: 'With Location', value: withLocation, icon: MapPin, color: 'text-purple-600', bg: 'bg-purple-100' },
+    { label: 'Underpasses', value: totalUnderpasses, note: 'total' },
+    { label: 'Online', value: onlineCount, note: `of ${totalUnderpasses}` },
+    { label: 'Offline', value: totalUnderpasses - onlineCount, note: `of ${totalUnderpasses}` },
+    { label: 'With location', value: withLocation, note: `of ${totalUnderpasses}` },
   ];
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Map View</h1>
-        <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
-          <RefreshCw className={`mr-2 h-4 w-4 ${isRefetching ? 'animate-spin' : ''}`} />
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-3xl font-medium leading-tight text-foreground">Map</h1>
+        <Button variant="outline" onClick={() => refetch()} disabled={isRefetching}>
+          <RefreshCw className={cn(isRefetching && 'animate-spin')} strokeWidth={1.5} />
           Refresh
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return (
-            <Card key={stat.title}>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <CardTitle className="text-sm font-medium text-muted-foreground">
-                  {stat.title}
-                </CardTitle>
-                <div className={`p-2 rounded-md ${stat.bg}`}>
-                  <Icon className={`h-4 w-4 ${stat.color}`} />
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {stats.map((stat) => (
+          <Card key={stat.label}>
+            <CardContent className="space-y-3">
+              <div className="text-sm text-subtle-foreground">{stat.label}</div>
+              {isLoading ? (
+                <Skeleton className="h-8 w-16" />
+              ) : (
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-medium leading-none tabular-nums text-foreground">{stat.value}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{stat.note}</span>
                 </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">{stat.value}</div>
-              </CardContent>
-            </Card>
-          );
-        })}
+              )}
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Underpass Locations</CardTitle>
+      <Card className="gap-0 py-0">
+        <CardHeader className="flex h-14 flex-row items-center justify-between border-b border-border py-0 [.border-b]:pb-0">
+          <CardTitle className="text-sm font-medium">Locations</CardTitle>
+          <div className="hidden items-center gap-4 text-xs text-subtle-foreground sm:flex">
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" />Open</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-destructive" />Closed</span>
+            <span className="flex items-center gap-1.5"><span className="size-2 rounded-full ring-1 ring-muted-foreground ring-inset" />Offline</span>
+          </div>
         </CardHeader>
-        <CardContent className="p-0">
-          <UnderpassMap underpasses={underpasses || []} height="600px" />
-        </CardContent>
+        <UnderpassMap underpasses={underpasses || []} height="600px" className="rounded-none" />
       </Card>
     </div>
   );

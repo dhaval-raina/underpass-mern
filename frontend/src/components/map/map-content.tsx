@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Underpass } from '@/types';
+import { isUnderpassClosed } from '@/lib/barrier';
 
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -12,6 +13,36 @@ L.Icon.Default.mergeOptions({
   iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-icon.png',
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 });
+
+/**
+ * Status markers: water blue when the barrier is open, red when closed,
+ * a hollow grey ring when the device is offline. Colors come from the theme tokens.
+ */
+function dotIcon(fill: string, ring: string) {
+  return L.divIcon({
+    className: '',
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
+    popupAnchor: [0, -10],
+    html: `<span style="display:block;width:16px;height:16px;border-radius:9999px;background:${fill};box-shadow:0 0 0 2px ${ring},0 1px 3px rgba(0,0,0,0.25)"></span>`,
+  });
+}
+const ICONS = {
+  open: dotIcon('var(--brand)', 'var(--card)'),
+  closed: dotIcon('var(--destructive)', 'var(--card)'),
+  offline: dotIcon('var(--card)', 'var(--muted-foreground)'),
+};
+
+/** Picks the marker for an underpass from its device and barrier state. */
+function markerFor(u: Underpass) {
+  if (u.underpass_status !== 1) return ICONS.offline;
+  return isUnderpassClosed(u.barrier_status, u.slaves) ? ICONS.closed : ICONS.open;
+}
+
+function statusLabel(u: Underpass) {
+  if (u.underpass_status !== 1) return 'Device offline';
+  return isUnderpassClosed(u.barrier_status, u.slaves) ? 'Barrier closed' : 'Barrier open';
+}
 
 const AHMEDABAD_CENTER: [number, number] = [23.0468373, 72.5600152];
 const DEFAULT_ZOOM = 11;
@@ -136,11 +167,14 @@ export default function MapContent({ underpasses }: MapContentProps) {
         <Marker
           key={u._id}
           position={[parseFloat(u.latitude!), parseFloat(u.longitude!)]}
+          icon={markerFor(u)}
         >
           <Popup>
-            <b>{u.underpass_name || 'Underpass'}</b>
-            <br />
-            {u.address || 'Loading address...'}
+            <div className="space-y-1 text-[13px] leading-5">
+              <div className="font-medium">{u.underpass_name || 'Underpass'}</div>
+              <div>{statusLabel(u)}{u.percentage != null ? ` · ${Math.round(u.percentage)}% of closing depth` : ''}</div>
+              <div className="opacity-70">{u.address || 'Looking up address'}</div>
+            </div>
           </Popup>
         </Marker>
       ))}

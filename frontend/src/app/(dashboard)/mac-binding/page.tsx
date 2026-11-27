@@ -7,22 +7,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/tables/data-table';
 import { getMacDeviceColumns, MacDeviceRecord } from '@/components/tables/mac-device-columns';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import {
-  Link2,
-  Cpu,
-  Building2,
-  CheckCircle2,
-  Loader2,
-  Search,
-  RotateCw,
-  X,
-  Plus,
-  ShieldCheck,
-} from 'lucide-react';
+import { Loader2, Search, RotateCw, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 export default function MacBindingPage() {
   const { data, isLoading, isError, refetch, isFetching } = useMacBinding();
@@ -39,7 +30,7 @@ export default function MacBindingPage() {
   const underpasses = useMemo(() => data?.underpasses || [], [data]);
   const macdevices = useMemo(() => data?.macdevices || [], [data]);
 
-  // Executive KPI summary metrics
+  // Stats across every underpass and MAC device returned by /api/mac-binding (not paginated)
   const stats = useMemo(() => {
     const totalDevices = macdevices.length;
     const boundUnderpasses = underpasses.filter((u) => u.mac_id).length;
@@ -53,6 +44,16 @@ export default function MacBindingPage() {
       boundPct: underpasses.length > 0 ? Math.round((boundUnderpasses / underpasses.length) * 100) : 0,
     };
   }, [underpasses, macdevices]);
+
+  const kpis = [
+    { label: 'MAC devices', value: stats.totalDevices, note: 'registered' },
+    {
+      label: 'Underpasses with a MAC',
+      value: `${stats.boundPct}%`,
+      note: `${stats.boundUnderpasses} of ${stats.totalUnderpasses}`,
+    },
+    { label: 'Underpasses without a MAC', value: stats.unboundUnderpasses, note: `of ${stats.totalUnderpasses}` },
+  ];
 
   // Transform raw devices to MacDeviceRecord rows
   const deviceRecords = useMemo<MacDeviceRecord[]>(() => {
@@ -108,20 +109,20 @@ export default function MacBindingPage() {
   const handleBind = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedIds.length) {
-      toast.error('Please select at least one underpass');
+      toast.error('Select at least one underpass');
       return;
     }
     if (!macId.trim()) {
-      toast.error('MAC ID is required');
+      toast.error('MAC address is required');
       return;
     }
     try {
       await bindMac.mutateAsync({ underpass_ids: selectedIds, mac_id: macId.trim() });
-      toast.success('MAC ID bound successfully');
+      toast.success('MAC address bound');
       setSelectedIds([]);
       setMacId('');
     } catch {
-      toast.error('Failed to bind MAC ID');
+      toast.error('Failed to bind MAC address');
     }
   };
 
@@ -159,190 +160,145 @@ export default function MacBindingPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      {/* Page header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Hardware MAC Binding
-            </h1>
-            <Badge variant="secondary" className="font-semibold text-xs px-2.5 py-0.5">
-              {stats.totalDevices} Devices
+            <h1 className="text-3xl font-medium leading-tight text-foreground">MAC binding</h1>
+            <Badge variant="secondary" className="font-mono">
+              {stats.totalDevices} devices
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Associate telemetry control hardware devices and network MAC addresses with physical underpass stations.
-          </p>
+          <p className="text-sm text-subtle-foreground">Link controller MAC addresses to underpasses</p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="h-9 px-3 rounded-xl shadow-xs"
-            title="Refresh list"
-          >
-            <RotateCw className={`size-3.5 mr-1.5 ${isFetching ? 'animate-spin' : ''}`} />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="lg" onClick={() => refetch()} disabled={isFetching} title="Refresh">
+            <RotateCw className={cn(isFetching && 'animate-spin')} strokeWidth={1.5} />
             Refresh
           </Button>
         </div>
       </div>
 
-      {/* KPI Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Bound Hardware Devices</span>
-            <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Cpu className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.totalDevices}</span>
-            <span className="text-xs text-muted-foreground">MACs</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">
-            Registered telemetry controllers
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Underpass Coverage</span>
-            <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-              <ShieldCheck className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.boundPct}%</span>
-            <span className="text-xs text-muted-foreground">({stats.boundUnderpasses}/{stats.totalUnderpasses})</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Underpasses with hardware bound
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Awaiting Hardware</span>
-            <div className="size-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-              <Building2 className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.unboundUnderpasses}</span>
-            <span className="text-xs text-muted-foreground">Underpasses</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">
-            Pending MAC configuration
-          </div>
-        </Card>
+      {/* Stats */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {kpis.map((kpi) => (
+          <Card key={kpi.label}>
+            <CardContent className="space-y-3">
+              <div className="text-sm text-subtle-foreground">{kpi.label}</div>
+              {isLoading ? (
+                <Skeleton className="h-8 w-16" />
+              ) : (
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-medium leading-none tabular-nums text-foreground">{kpi.value}</span>
+                  <span className="truncate font-mono text-xs text-muted-foreground">{kpi.note}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* Binding Form Card */}
-      <Card className="rounded-2xl border-border/70 shadow-xs overflow-hidden bg-card/80 backdrop-blur-xs">
-        <CardHeader className="p-5 border-b border-border/60">
-          <CardTitle className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Link2 className="size-5 text-primary" />
-            Bind Hardware MAC to Underpasses
-          </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground">
-            Select one or more underpasses and provide their shared hardware MAC identifier.
+      {/* Bind form */}
+      <Card>
+        <CardHeader className="border-b border-border">
+          <CardTitle className="text-base font-medium text-foreground">Bind a MAC address</CardTitle>
+          <CardDescription className="text-sm text-muted-foreground">
+            Select underpasses that share one controller
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="p-5">
-          <form onSubmit={handleBind} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Left 2 Cols: Underpass Selector */}
-              <div className="md:col-span-2 space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-semibold">Select Underpasses ({selectedIds.length} chosen)</Label>
+        <CardContent>
+          <form onSubmit={handleBind}>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {/* Underpass selector */}
+              <div className="space-y-2 md:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-2">
+                    <Label className="text-sm font-medium">Underpasses</Label>
+                    <span className="font-mono text-xs text-muted-foreground">{selectedIds.length} selected</span>
+                  </div>
                   <Button
                     type="button"
                     variant="ghost"
                     size="xs"
                     onClick={handleSelectAll}
-                    className="text-xs text-primary"
+                    className="text-subtle-foreground"
                   >
-                    {selectedIds.length === selectorUnderpasses.length ? 'Deselect All' : 'Select All'}
+                    {selectedIds.length === selectorUnderpasses.length ? 'Deselect all' : 'Select all'}
                   </Button>
                 </div>
 
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3 text-muted-foreground" />
+                  <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
                   <Input
-                    placeholder="Search underpasses..."
+                    placeholder="Search"
                     value={underpassSearch}
                     onChange={(e) => setUnderpassSearch(e.target.value)}
-                    className="h-8 text-xs pl-8 pr-3 rounded-lg mb-2"
+                    className="h-8 pl-8 pr-3 text-sm"
                   />
                 </div>
 
-                <div className="max-h-44 overflow-y-auto border border-border/70 rounded-xl p-2 space-y-1 bg-background/50">
+                <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-border p-1">
                   {selectorUnderpasses.map((u) => {
                     const isSelected = selectedIds.includes(u.id);
                     return (
                       <label
                         key={u.id}
-                        className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors text-xs ${
-                          isSelected ? 'bg-primary/10 border border-primary/20' : 'hover:bg-muted/50 border border-transparent'
-                        }`}
+                        className={cn(
+                          'flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 text-sm transition-colors duration-150 ease-ui',
+                          isSelected ? 'bg-muted' : 'hover:bg-muted/60'
+                        )}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleSelect(u.id)}
-                            className="size-4 rounded border-gray-300 text-primary cursor-pointer"
+                            className="size-4 shrink-0 cursor-pointer rounded accent-brand"
                           />
-                          <span className="font-medium text-foreground truncate">{u.underpass_name}</span>
+                          <span className="truncate text-foreground">{u.underpass_name}</span>
                         </div>
-                        <Badge
-                          variant="outline"
-                          className="font-mono text-[10px] shrink-0 font-normal px-2 py-0"
-                        >
+                        <span className="shrink-0 font-mono text-xs text-muted-foreground">
                           {u.mac_id || 'No MAC'}
-                        </Badge>
+                        </span>
                       </label>
                     );
                   })}
                   {!selectorUnderpasses.length && (
-                    <p className="text-xs text-muted-foreground text-center py-4">
-                      No matching underpasses found.
+                    <p className="py-4 text-center text-sm text-muted-foreground">
+                      No underpasses found
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* Right Col: MAC Input & Submit */}
-              <div className="space-y-4 flex flex-col justify-between">
+              {/* MAC input and submit */}
+              <div className="flex flex-col justify-between gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="mac_id" className="text-xs font-semibold">
-                    MAC Address
+                  <Label htmlFor="mac_id" className="text-sm font-medium">
+                    MAC address
                   </Label>
                   <Input
                     id="mac_id"
                     value={macId}
                     onChange={(e) => setMacId(e.target.value)}
-                    placeholder="e.g. 24:6F:28:AB:CD:EF"
-                    className="h-9 font-mono text-xs rounded-xl"
+                    placeholder="00:00:00:00:00:00"
+                    className="h-9 font-mono text-sm"
                   />
-                  <p className="text-[11px] text-muted-foreground">
-                    Standard 6-byte hexadecimal format.
+                  <p className="text-xs text-muted-foreground">
+                    6-byte hexadecimal
                   </p>
                 </div>
 
                 <Button
                   type="submit"
+                  size="lg"
                   disabled={bindMac.isPending || !selectedIds.length || !macId.trim()}
-                  className="w-full h-9 rounded-xl font-semibold shadow-xs"
+                  className="w-full"
                 >
-                  {bindMac.isPending && <Loader2 className="size-4 mr-2 animate-spin" />}
-                  Bind MAC to {selectedIds.length || '0'} Underpasses
+                  {bindMac.isPending && <Loader2 className="animate-spin" strokeWidth={1.5} />}
+                  Bind to {selectedIds.length || '0'} underpass{selectedIds.length !== 1 ? 'es' : ''}
                 </Button>
               </div>
             </div>
@@ -350,75 +306,72 @@ export default function MacBindingPage() {
         </CardContent>
       </Card>
 
-      {/* Bound Devices DataTable */}
-      <Card className="rounded-2xl border-border/70 shadow-xs overflow-hidden bg-card/80 backdrop-blur-xs">
-        <CardHeader className="p-5 border-b border-border/60">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <CardTitle className="text-lg font-semibold text-foreground">
-                Registered MAC Hardware Devices
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Showing {filteredRecords.length} of {deviceRecords.length} registered hardware devices
+      {/* Registered devices */}
+      <Card>
+        <CardHeader className="border-b border-border">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <CardTitle className="text-base font-medium text-foreground">MAC devices</CardTitle>
+              <CardDescription className="font-mono text-xs text-muted-foreground">
+                {filteredRecords.length} of {deviceRecords.length}
               </CardDescription>
             </div>
 
             <div className="relative w-full sm:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
               <Input
-                placeholder="Search MAC or underpass..."
+                placeholder="Search"
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
-                className="h-9 text-xs pl-9 pr-8 rounded-xl bg-background/80"
+                className="h-9 pl-9 pr-8 text-sm"
               />
               {tableSearch && (
                 <button
                   type="button"
                   onClick={() => setTableSearch('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors duration-150 ease-ui hover:text-foreground"
                 >
-                  <X className="size-3.5" />
+                  <X className="size-4" strokeWidth={1.5} />
                 </button>
               )}
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="p-0">
+        <CardContent>
           {isError ? (
-            <div className="text-center py-16 px-4">
-              <p className="text-destructive font-medium text-sm">Failed to load MAC binding data</p>
-              <Button onClick={() => refetch()} variant="outline" size="sm" className="mt-3 rounded-xl">
+            <div className="px-4 py-16 text-center">
+              <p className="text-sm font-medium text-destructive">Couldn&apos;t load MAC bindings</p>
+              <Button onClick={() => refetch()} variant="outline" size="sm" className="mt-3">
                 Retry
               </Button>
             </div>
           ) : (
-            <div className="p-4">
-              <DataTable
-                columns={columns}
-                data={filteredRecords}
-                loading={isLoading}
-                pageSize={10}
-                emptyMessage={
-                  tableSearch
-                    ? 'No MAC devices match your search.'
-                    : 'No MAC devices registered. Bind a MAC above.'
-                }
-              />
-            </div>
+            <DataTable
+              columns={columns}
+              data={filteredRecords}
+              loading={isLoading}
+              pageSize={10}
+              emptyMessage={
+                tableSearch
+                  ? 'No MAC devices match your search'
+                  : 'No MAC devices registered'
+              }
+            />
           )}
         </CardContent>
       </Card>
 
-      {/* Delete Device Confirmation Modal */}
+      {/* Delete device confirmation */}
       <ConfirmDialog
         open={deleteDeviceId !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteDeviceId(null);
         }}
-        title="Delete MAC Device"
-        description="Are you sure you want to delete this MAC device? Any underpasses linked to this MAC address will be unlinked."
-        confirmLabel="Delete Device"
+        title="Delete MAC device"
+        description="Underpasses linked to this MAC address will be unlinked."
+        confirmLabel="Delete device"
         variant="destructive"
         onConfirm={handleDeleteDevice}
         loading={deleteMacDevice.isPending}

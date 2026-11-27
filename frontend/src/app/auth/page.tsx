@@ -6,9 +6,34 @@ import { useAuth } from '@/lib/auth-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
-import { Loader2, TrafficCone, Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import { Loader2, Eye, EyeOff, Mail, Lock } from 'lucide-react';
 import { toast } from 'sonner';
+
+/** Underpass arch with a dashed water line. Same mark as the sidebar. */
+function LogoMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-brand" fill="none" aria-hidden>
+      <path d="M3 20V11a9 9 0 0 1 18 0v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M7 20v-8a5 5 0 0 1 10 0v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M2 16.5h20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="2.5 2.5" />
+    </svg>
+  );
+}
+
+function Wordmark() {
+  return (
+    <div className="flex items-center gap-2.5">
+      <LogoMark />
+      <span className="text-base font-medium leading-none text-foreground">Underpass</span>
+    </div>
+  );
+}
+
+const features = [
+  { label: 'Real-time barrier monitoring', desc: 'Live status updates and alerts' },
+  { label: 'Automated access control', desc: 'Role-based permission management' },
+  { label: 'Analytics and reporting', desc: 'Comprehensive data insights' },
+];
 
 export default function AuthPage() {
   const [email, setEmail] = useState('');
@@ -36,7 +61,7 @@ export default function AuthPage() {
     setLoading(true);
     try {
       await login(email, password, rememberMe);
-      toast.success('Login successful');
+      toast.success('Signed in');
       window.location.href = '/';
     } catch {
       toast.error('Invalid email or password');
@@ -46,134 +71,105 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
-      {/* Brand Panel */}
-      <div className="relative flex items-center justify-center bg-[#1E1B4B] px-6 py-8 lg:w-1/2 lg:px-16 lg:py-16 overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.04] pointer-events-none hidden lg:block">
-          <div className="absolute top-16 left-16 w-72 h-72 border-2 border-white rounded-xl" />
-          <div className="absolute bottom-20 right-16 w-56 h-56 border-2 border-white" />
-          <div className="absolute top-1/3 right-1/3 w-40 h-40 bg-[#6366F1] rounded-lg" />
-          <div className="absolute bottom-1/4 left-1/4 w-28 h-28 border-2 border-[#818CF8] rounded-full" />
-          <div className="absolute top-1/2 left-1/5 w-20 h-20 bg-[#10B981] rounded-lg" />
-          <div className="absolute top-20 right-1/4 w-16 h-16 border-2 border-white/30 rounded-full" />
-        </div>
-
-        <div className="relative z-10 w-full max-w-md">
-          <div className="flex flex-col items-center lg:items-start">
-            <div className="inline-flex items-center gap-3 mb-6">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#6366F1]">
-                <TrafficCone className="h-7 w-7 text-white" />
-              </div>
-              <span className="text-2xl lg:text-3xl font-bold text-white tracking-tight">Underpass</span>
-            </div>
-            <p className="text-center lg:text-left text-[#818CF8] text-sm lg:text-lg leading-relaxed max-w-sm">
-              Smart barrier monitoring &amp; control system for modern infrastructure management
-            </p>
-
-            <div className="mt-10 space-y-4 w-full max-w-xs hidden lg:block">
-              {[
-                { label: 'Real-time barrier monitoring', desc: 'Live status updates & alerts' },
-                { label: 'Automated access control', desc: 'Role-based permission management' },
-                { label: 'Analytics & reporting', desc: 'Comprehensive data insights' },
-              ].map((feature) => (
-                <div key={feature.label} className="flex gap-3">
-                  <div className="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#10B981]/20">
-                    <div className="h-2 w-2 rounded-full bg-[#10B981]" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-white">{feature.label}</p>
-                    <p className="text-xs text-white/50">{feature.desc}</p>
-                  </div>
+    <div className="flex min-h-screen flex-col bg-background lg:flex-row">
+      {/* Brand panel */}
+      <div className="hidden border-r border-border bg-card px-16 py-16 lg:flex lg:w-1/2 lg:items-center lg:justify-center">
+        <div className="w-full max-w-md space-y-6">
+          <Wordmark />
+          <p className="max-w-sm text-sm text-subtle-foreground">
+            Barrier monitoring and control for city underpasses
+          </p>
+          <ul className="max-w-xs space-y-4 pt-4">
+            {features.map((feature) => (
+              <li key={feature.label} className="flex gap-3">
+                <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/60" aria-hidden />
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-foreground">{feature.label}</p>
+                  <p className="text-xs text-muted-foreground">{feature.desc}</p>
                 </div>
-              ))}
-            </div>
-          </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
 
-      {/* Form Panel */}
-      <div className="flex flex-1 items-center justify-center bg-[#F5F3FF] px-4 py-12 sm:px-8">
+      {/* Form panel */}
+      <div className="flex flex-1 items-center justify-center px-4 py-12 sm:px-8">
         <div className="w-full max-w-sm">
-          <div className="mb-8 lg:mb-10 text-center">
-            <h1 className="text-2xl font-bold tracking-tight text-[#1E1B4B]">Welcome back</h1>
-            <p className="mt-1.5 text-[#6366F1]">Sign in to your account to continue</p>
+          <div className="mb-8 lg:hidden">
+            <Wordmark />
           </div>
 
+          <h1 className="mb-8 text-2xl font-medium leading-tight text-foreground">Sign in to Underpass</h1>
+
           <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="space-y-1.5">
-              <Label htmlFor="email" className="text-sm font-medium text-[#1E1B4B]">
-                Email
-              </Label>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6366F1]" />
+                <Mail
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
                 <Input
                   id="email"
                   type="email"
-                  placeholder="Enter your email"
+                  placeholder="name@example.com"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     if (errors.email) setErrors((prev) => ({ ...prev, email: undefined }));
                   }}
-                  className={cn(
-                    'h-10 pl-10',
-                    errors.email &&
-                      'border-red-400 focus-visible:border-red-500 aria-invalid:border-destructive'
-                  )}
+                  className="h-9 pl-9"
                   aria-invalid={!!errors.email}
                   aria-describedby={errors.email ? 'email-error' : undefined}
                 />
               </div>
               {errors.email && (
-                <p id="email-error" className="text-xs text-red-500" role="alert">
+                <p id="email-error" className="text-xs text-destructive" role="alert">
                   {errors.email}
                 </p>
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="password" className="text-sm font-medium text-[#1E1B4B]">
-                  Password
-                </Label>
+                <Label htmlFor="password">Password</Label>
                 <a
                   href="#"
-                  className="text-xs font-medium text-[#6366F1] hover:text-[#818CF8] transition-colors cursor-pointer"
+                  className="cursor-pointer text-xs text-subtle-foreground transition-colors duration-150 ease-ui hover:text-foreground"
                   tabIndex={-1}
                 >
                   Forgot password?
                 </a>
               </div>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6366F1]" />
+                <Lock
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
                 <Input
                   id="password"
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Enter your password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     if (errors.password) setErrors((prev) => ({ ...prev, password: undefined }));
                   }}
-                  className={cn(
-                    'h-10 pl-10 pr-10',
-                    errors.password &&
-                      'border-red-400 focus-visible:border-red-500 aria-invalid:border-destructive'
-                  )}
+                  className="h-9 pl-9 pr-10"
                   aria-invalid={!!errors.password}
                   aria-describedby={errors.password ? 'password-error' : undefined}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#6366F1] transition-colors cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors duration-150 ease-ui hover:text-foreground"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <EyeOff className="size-4" strokeWidth={1.5} /> : <Eye className="size-4" strokeWidth={1.5} />}
                 </button>
               </div>
               {errors.password && (
-                <p id="password-error" className="text-xs text-red-500" role="alert">
+                <p id="password-error" className="text-xs text-destructive" role="alert">
                   {errors.password}
                 </p>
               )}
@@ -183,32 +179,22 @@ export default function AuthPage() {
               <input
                 id="remember"
                 type="checkbox"
-                className="h-4 w-4 rounded border-2 border-[#6366F1]/30 text-[#6366F1] focus-visible:ring-2 focus-visible:ring-[#6366F1]/50 cursor-pointer"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
+                className="size-4 cursor-pointer accent-brand"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
               />
-              <Label htmlFor="remember" className="text-sm text-gray-600 cursor-pointer">
+              <Label htmlFor="remember" className="cursor-pointer font-normal text-subtle-foreground">
                 Remember me
               </Label>
             </div>
 
-            <Button
-              type="submit"
-              disabled={loading}
-              className="w-full h-10 bg-[#6366F1] hover:bg-[#6366F1]/90 text-white font-medium rounded-lg transition-colors duration-150 cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                'Sign in'
-              )}
+            <Button type="submit" size="lg" disabled={loading} className="w-full">
+              {loading && <Loader2 className="animate-spin" strokeWidth={1.5} />}
+              {loading ? 'Signing in' : 'Sign in'}
             </Button>
           </form>
 
-          <p className="mt-10 text-center text-xs text-gray-400">
+          <p className="mt-10 text-center text-xs text-muted-foreground">
             &copy; {new Date().getFullYear()} Underpass. All rights reserved.
           </p>
         </div>

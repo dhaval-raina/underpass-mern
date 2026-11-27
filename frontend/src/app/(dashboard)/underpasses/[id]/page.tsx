@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams } from 'next/navigation';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import {
   useUnderpass,
@@ -14,26 +14,22 @@ import {
   useLidarCalibrate,
 } from '@/hooks/use-underpasses';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/tables/data-table';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { WaterLevelGauge } from '@/components/charts/water-level-gauge';
+import { DepthStaff, WaterLevelChart, toNumber } from '@/components/charts/water-level';
 import { toast } from 'sonner';
 import {
   ArrowUp,
   ArrowDown,
   ArrowLeft,
-  Activity,
-  MapPin,
   AlertCircle,
   RefreshCw,
-  Calendar,
-  ShieldCheck,
-  Wifi,
-  WifiOff,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import { ColumnDef } from '@tanstack/react-table';
@@ -41,35 +37,28 @@ import { UnderpassHistory } from '@/types';
 import { format, subDays, addDays, parse } from 'date-fns';
 import { isUnderpassClosed, isStatusClosed } from '@/lib/barrier';
 import VideoPlayer from '@/components/video/video-player';
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from 'recharts';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+
+/** One display format for timestamps on this page. */
+const DATE_TIME = 'dd-MM-yyyy hh:mm:ss a';
 
 const historyColumns: ColumnDef<UnderpassHistory>[] = [
   {
     accessorKey: 'created_at',
     header: 'Timestamp',
-    cell: ({ row }) => format(new Date(row.original.created_at), 'dd-MM-yyyy hh:mm:ss a'),
+    cell: ({ row }) => <span className="font-mono text-xs">{format(new Date(row.original.created_at), DATE_TIME)}</span>,
   },
   {
     accessorKey: 'percentage',
-    header: 'Water Level',
+    header: 'Water level',
     cell: ({ row }) => (
       <span>{row.original.percentage != null ? `${row.original.percentage}%` : '-'}</span>
     ),
   },
   {
     accessorKey: 'barrier_status',
-    header: 'Barrier Status',
+    header: 'Barrier',
   },
   {
     accessorKey: 'lidar_distance',
@@ -85,7 +74,7 @@ const historyColumns: ColumnDef<UnderpassHistory>[] = [
   },
   {
     accessorKey: 'water_level',
-    header: 'Water Level (calc)',
+    header: 'Water level (calc)',
     cell: ({ row }) => (
       <span>{row.original.water_level != null ? `${row.original.water_level}cm` : '-'}</span>
     ),
@@ -243,7 +232,7 @@ export default function UnderpassDetailPage() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    toast.success('History exported successfully as CSV');
+    toast.success('History exported as CSV');
   };
 
   // Tab 3 Filter
@@ -267,7 +256,7 @@ export default function UnderpassDetailPage() {
 
     try {
       await uploadOta.mutateAsync(formData);
-      toast.success('OTA file uploaded successfully');
+      toast.success('OTA file uploaded');
       refetch();
     } catch {
       toast.error('Failed to upload OTA file');
@@ -277,7 +266,7 @@ export default function UnderpassDetailPage() {
   const handleOtaReset = async () => {
     try {
       await resetOta.mutateAsync(Number(id));
-      toast.success('OTA status reset successfully');
+      toast.success('OTA status reset');
       refetch();
     } catch {
       toast.error('Failed to reset OTA status');
@@ -345,331 +334,202 @@ export default function UnderpassDetailPage() {
 
   const isTodayActive = chartDate === format(new Date(), 'yyyy-MM-dd');
 
+  // Water depth figures, same derivation as before: current depth = height - LiDAR distance, floored at 0
+  const depthCm = toNumber(underpass.height);
+  const closingCm = toNumber(underpass.closing_height);
+  const currentCm = Math.max(0, Math.ceil(Number(underpass.height || 0) - Number(underpass.lidar_distance || 0)));
+  const online = underpass.underpass_status === 1;
+  const lastReading = historyQuery.data?.data?.[0]
+    ? format(new Date(historyQuery.data.data[0].created_at), DATE_TIME)
+    : 'N/A';
+
+  // Status rows: one per slave barrier side, or the single barrier + public access
+  const statusRows: { label: string; value: string; meta?: string; alert?: boolean }[] = [];
+  if (underpass.slaves && Array.isArray(underpass.slaves) && underpass.slaves.length > 0) {
+    underpass.slaves.forEach((slave: any) => {
+      const slaveAddr = slave.slave_addr ?? '';
+      const leftStatus = slave.left_status ?? 0;
+      const rightStatus = slave.right_status ?? 0;
+      const wifi = (slave.wifi_status ?? 0) === 1 ? 'Wi-Fi on' : 'Wi-Fi off';
+      if (leftStatus !== 111) {
+        const closed = isStatusClosed(leftStatus);
+        statusRows.push({ label: `Slave ${slaveAddr} left`, value: closed ? 'Closed' : 'Open', meta: wifi, alert: closed });
+      }
+      if (rightStatus !== 111) {
+        const closed = isStatusClosed(rightStatus);
+        statusRows.push({ label: `Slave ${slaveAddr} right`, value: closed ? 'Closed' : 'Open', meta: wifi, alert: closed });
+      }
+    });
+  } else {
+    statusRows.push({ label: 'Barrier', value: barrierClosed ? 'Closed' : 'Open', alert: barrierClosed });
+    statusRows.push({ label: 'Public access', value: barrierClosed ? 'No' : 'Yes' });
+  }
+
+  const tabs: { id: typeof activeTab; label: string }[] = [
+    { id: 'chart', label: 'Chart' },
+    { id: 'history', label: 'History' },
+    { id: 'custom-chart', label: 'Custom chart' },
+    ...(user && user.role === 'SuperAdmin'
+      ? ([
+          { id: 'ota', label: 'OTA' },
+          { id: 'calibrate', label: 'Calibrate' },
+        ] as const)
+      : []),
+    { id: 'video', label: 'Video' },
+  ];
+
   return (
     <motion.div
-      className="space-y-6"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
+      className="space-y-8"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
     >
-      {/* Detail Page Header */}
-      <motion.div className="flex items-center gap-4" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.05 }}>
-        <Link href="/">
-          <Button variant="outline" size="icon">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
+      {/* Header */}
+      <div className="flex items-start gap-4">
+        <Link
+          href="/"
+          aria-label="Back to dashboard"
+          className={cn(buttonVariants({ variant: 'outline', size: 'icon' }), 'mt-1 text-subtle-foreground')}
+        >
+          <ArrowLeft strokeWidth={1.5} />
         </Link>
-        <div>
-          <h1 className="text-2xl font-bold">{underpass.underpass_name || 'Unnamed'}</h1>
-          <p className="text-sm text-muted-foreground">
-            Device: <span className="font-mono">{underpass.device_id || '-'}</span>
-            {underpass.mac_id && (
-              <>
-                {' | '}MAC: <span className="font-mono">{underpass.mac_id}</span>
-              </>
-            )}
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <h1 className="truncate text-3xl font-medium leading-tight text-foreground">
+              {underpass.underpass_name || 'Unnamed'}
+            </h1>
+            <span className={cn('inline-flex items-center gap-2 text-sm', barrierClosed ? 'font-medium text-destructive' : 'text-subtle-foreground')}>
+              <span className={cn('size-2 rounded-full', barrierClosed ? 'bg-destructive' : 'bg-brand')} />
+              {barrierClosed ? 'Barrier closed' : 'Barrier open'}
+            </span>
+          </div>
+          <p className="font-mono text-xs text-muted-foreground">
+            Device {underpass.device_id || '-'}
+            {underpass.mac_id && <> · MAC {underpass.mac_id}</>}
           </p>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Top Section Layout Grid */}
-      <motion.div className="grid gap-6 md:grid-cols-2" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
-        {/* Left Side: Water Level Meter (Gauge) and depth statistics */}
-        <Card className="flex flex-col">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold text-center">
-              Water Level Meter ({underpass.percentage || 0}%)
-            </CardTitle>
+      {/* Water level + barrier */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader className="flex flex-row items-baseline justify-between">
+            <CardTitle className="text-base font-medium">Water level</CardTitle>
+            <span className="font-mono text-xs text-muted-foreground">Last reading {lastReading}</span>
           </CardHeader>
-          <CardContent className="flex-1 flex flex-col items-center justify-between pb-6">
-            <div className="flex justify-center w-full py-4">
-              <WaterLevelGauge percentage={underpass.percentage} />
+          <CardContent className="space-y-6">
+            <div className="flex justify-center py-2 sm:justify-start sm:pl-4">
+              <DepthStaff depthCm={depthCm} closingCm={closingCm} currentCm={currentCm} percentage={underpass.percentage} />
             </div>
-
-            <div className="grid grid-cols-3 gap-3 w-full mt-4">
-              <div className="bg-muted/40 border border-border/50 rounded-lg p-3 text-center">
-                <span className="text-xs text-muted-foreground block mb-1">Underpass Depth</span>
-                <span className="text-lg font-bold">{underpass.height || '-'}</span>
-              </div>
-              <div className="bg-muted/40 border border-border/50 rounded-lg p-3 text-center">
-                <span className="text-xs text-muted-foreground block mb-1">Closing Depth</span>
-                <span className="text-lg font-bold">{underpass.closing_height || '-'}</span>
-              </div>
-              <div className="bg-muted/40 border border-border/50 rounded-lg p-3 text-center">
-                <span className="text-xs text-muted-foreground block mb-1">Current Depth</span>
-                <span className="text-lg font-bold">
-                  {Math.max(0, Math.ceil(Number(underpass.height || 0) - Number(underpass.lidar_distance || 0)))}
-                </span>
-              </div>
-            </div>
+            <dl className="grid grid-cols-3 divide-x divide-border border-t border-border pt-4">
+              {[
+                { label: 'Underpass depth', value: underpass.height },
+                { label: 'Closing depth', value: underpass.closing_height },
+                { label: 'LiDAR distance', value: underpass.lidar_distance },
+              ].map((item, i) => (
+                <div key={item.label} className={cn('space-y-1', i > 0 && 'pl-4')}>
+                  <dt className="text-xs text-muted-foreground">{item.label}</dt>
+                  <dd className="text-lg font-medium tabular-nums text-foreground">
+                    {item.value != null && item.value !== '' ? (
+                      <>
+                        {item.value}
+                        <span className="ml-1 text-xs text-muted-foreground">cm</span>
+                      </>
+                    ) : (
+                      '-'
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </CardContent>
         </Card>
 
-        {/* Right Side: Manual Barrier Controls & Detail Info Cards */}
         <div className="flex flex-col gap-4">
-          {/* Manual Barrier Control Card */}
+          {/* Manual barrier control */}
           {user && (user.role === 'SuperAdmin' || user.role === 'Underpass') && (
-            <Card className={cn("transition-all duration-300", barrierClosed && "ring-1 ring-destructive/30")}>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-base font-semibold">Manual Barrier Control</CardTitle>
+            <Card>
+              <CardHeader className="flex flex-row items-baseline justify-between">
+                <CardTitle className="text-base font-medium">Barrier control</CardTitle>
+                <span className="text-xs text-muted-foreground">Asks for confirmation</span>
               </CardHeader>
-              <CardContent className="flex gap-4">
-                <motion.div
-                  className="flex-1"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
+              <CardContent className="flex gap-3">
+                <Button
+                  onClick={() => setConfirmAction('up')}
+                  disabled={changeBarrier.isPending}
+                  size="lg"
+                  className="flex-1 bg-brand text-brand-foreground hover:bg-brand/90"
                 >
-                  <Button
-                    onClick={() => setConfirmAction('up')}
-                    disabled={changeBarrier.isPending}
-                    variant="default"
-                    className="bg-blue-600 hover:bg-blue-700 text-white w-full"
-                  >
-                    <ArrowUp className="mr-2 h-4 w-4" /> Up
-                  </Button>
-                </motion.div>
-                <motion.div
+                  <ArrowUp strokeWidth={1.5} /> Barrier up
+                </Button>
+                <Button
+                  onClick={() => setConfirmAction('down')}
+                  disabled={changeBarrier.isPending}
+                  variant="destructive"
+                  size="lg"
                   className="flex-1"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.97 }}
                 >
-                  <Button
-                    onClick={() => setConfirmAction('down')}
-                    disabled={changeBarrier.isPending}
-                    variant="destructive"
-                    className="w-full"
-                  >
-                    <ArrowDown className="mr-2 h-4 w-4" /> Down
-                  </Button>
-                </motion.div>
+                  <ArrowDown strokeWidth={1.5} /> Barrier down
+                </Button>
               </CardContent>
             </Card>
           )}
 
-          {/* Underpass Name Info Card */}
-          <Card className="p-4 flex items-center gap-4 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 bg-purple-50/50 dark:bg-purple-950/10 border-purple-100/80 dark:border-purple-900/30">
-            <div className="p-3 bg-purple-100 dark:bg-purple-900/40 rounded-full text-purple-600 dark:text-purple-400">
-              <MapPin className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground block">Underpass Name</span>
-              <span className="font-semibold text-sm block">{underpass.underpass_name}</span>
-            </div>
-          </Card>
-
-          {/* Slaves List or Single Barrier Status */}
-          {underpass.slaves && Array.isArray(underpass.slaves) && underpass.slaves.length > 0 ? (
-            <div className="grid grid-cols-2 gap-4">
-              {underpass.slaves.map((slave: any, index: number) => {
-                const slaveAddr = slave.slave_addr ?? '';
-                const leftStatus = slave.left_status ?? 0;
-                const rightStatus = slave.right_status ?? 0;
-                const wifiStatus = slave.wifi_status ?? 0;
-                const wifiText = wifiStatus === 1 ? 'ON' : 'OFF';
-
-                const leftIsClosed = isStatusClosed(leftStatus);
-                const rightIsClosed = isStatusClosed(rightStatus);
-
-                return (
-                  <div key={index} className="contents">
-                    {leftStatus !== 111 && (
-                      <Card className={cn(
-                        "p-4 flex items-center gap-4 border transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
-                        leftIsClosed 
-                          ? "bg-orange-50/50 dark:bg-orange-950/10 border-orange-100/80 dark:border-orange-900/30" 
-                          : "bg-blue-50/50 dark:bg-blue-950/10 border-blue-100/80 dark:border-blue-900/30"
-                      )}>
-                        <div className={cn(
-                          "p-3 rounded-full",
-                          leftIsClosed 
-                            ? "bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400" 
-                            : "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400"
-                        )}>
-                          <Activity className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="text-[10px] sm:text-xs text-muted-foreground block truncate">Slave {slaveAddr} Left (WiFi: {wifiText})</span>
-                          <span className="font-semibold text-sm block">{leftIsClosed ? 'Closed' : 'Open'}</span>
-                        </div>
-                      </Card>
-                    )}
-                    {rightStatus !== 111 && (
-                      <Card className={cn(
-                        "p-4 flex items-center gap-4 border transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
-                        rightIsClosed 
-                          ? "bg-orange-50/50 dark:bg-orange-950/10 border-orange-100/80 dark:border-orange-900/30" 
-                          : "bg-blue-50/50 dark:bg-blue-950/10 border-blue-100/80 dark:border-blue-900/30"
-                      )}>
-                        <div className={cn(
-                          "p-3 rounded-full",
-                          rightIsClosed 
-                            ? "bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400" 
-                            : "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400"
-                        )}>
-                          <Activity className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span className="text-[10px] sm:text-xs text-muted-foreground block truncate">Slave {slaveAddr} Right (WiFi: {wifiText})</span>
-                          <span className="font-semibold text-sm block">{rightIsClosed ? 'Closed' : 'Open'}</span>
-                        </div>
-                      </Card>
-                    )}
+          {/* Status */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-medium">Status</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="divide-y divide-border">
+                {statusRows.map((row) => (
+                  <div key={row.label} className="flex h-11 items-center justify-between gap-4 text-sm">
+                    <dt className="text-subtle-foreground">{row.label}</dt>
+                    <dd className="flex items-center gap-3">
+                      {row.meta && <span className="font-mono text-xs text-muted-foreground">{row.meta}</span>}
+                      <span className={row.alert ? 'font-medium text-destructive' : 'text-foreground'}>{row.value}</span>
+                    </dd>
                   </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-4">
-              <Card className={cn(
-                "p-4 flex items-center gap-4 border transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
-                barrierClosed 
-                  ? "bg-orange-50/50 dark:bg-orange-950/10 border-orange-100/80 dark:border-orange-900/30" 
-                  : "bg-blue-50/50 dark:bg-blue-950/10 border-blue-100/80 dark:border-blue-900/30"
-              )}>
-                <div className={cn(
-                  "p-3 rounded-full",
-                  barrierClosed 
-                    ? "bg-orange-100 dark:bg-orange-900/40 text-orange-600 dark:text-orange-400" 
-                    : "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400"
-                )}>
-                  <Activity className="h-5 w-5" />
+                ))}
+                <div className="flex h-11 items-center justify-between gap-4 text-sm">
+                  <dt className="text-subtle-foreground">Device</dt>
+                  <dd className="flex items-center gap-2 text-foreground">
+                    <span className={cn('size-1.5 rounded-full', online ? 'bg-positive' : 'bg-muted-foreground/60')} />
+                    {online ? 'Online' : 'Offline'}
+                  </dd>
                 </div>
-                <div>
-                  <span className="text-xs text-muted-foreground block">Barrier Status</span>
-                  <span className="font-semibold text-sm block">{barrierClosed ? 'Closed' : 'Open'}</span>
+                <div className="flex h-11 items-center justify-between gap-4 text-sm">
+                  <dt className="text-subtle-foreground">Last updated</dt>
+                  <dd className="font-mono text-xs text-foreground">{lastReading}</dd>
                 </div>
-              </Card>
-
-              <Card className="p-4 flex items-center gap-4 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 bg-teal-50/50 dark:bg-teal-950/10 border-teal-100/80 dark:border-teal-900/30">
-                <div className="p-3 bg-teal-100 dark:bg-teal-900/40 rounded-full text-teal-600 dark:text-teal-400">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <div>
-                  <span className="text-xs text-muted-foreground block">Publicly Accessible</span>
-                  <span className="font-semibold text-sm block">{barrierClosed ? 'No' : 'Yes'}</span>
-                </div>
-              </Card>
-            </div>
-          )}
-
-          {/* Last Updated Card */}
-          <Card className="p-4 flex items-center gap-4 transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 bg-emerald-50/50 dark:bg-emerald-950/10 border-emerald-100/80 dark:border-emerald-900/30">
-            <div className="p-3 bg-emerald-100 dark:bg-emerald-900/40 rounded-full text-emerald-600 dark:text-emerald-400">
-              <Calendar className="h-5 w-5" />
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground block">Last Updated Date & Time</span>
-              <span className="font-semibold text-sm block">
-                {historyQuery.data?.data?.[0]
-                  ? format(new Date(historyQuery.data.data[0].created_at), 'dd-MM-yyyy hh:mm:ss a')
-                  : 'N/A'}
-              </span>
-            </div>
-          </Card>
-
-          {/* Device Status Card */}
-          <Card className={cn(
-            "p-4 flex items-center gap-4 border transition-all duration-300 hover:shadow-md hover:-translate-y-0.5",
-            underpass.underpass_status === 1 
-              ? "bg-emerald-50/50 dark:bg-emerald-950/10 border-emerald-100/80 dark:border-emerald-900/30" 
-              : "bg-rose-50/50 dark:bg-rose-950/10 border-rose-100/80 dark:border-rose-900/30"
-          )}>
-            <div className={cn(
-              "p-3 rounded-full relative",
-              underpass.underpass_status === 1 
-                ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400" 
-                : "bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400"
-            )}>
-              {underpass.underpass_status === 1 ? <Wifi className="h-5 w-5" /> : <WifiOff className="h-5 w-5" />}
-              {underpass.underpass_status === 1 && (
-                <span className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5">
-                  <span className="absolute inset-0 rounded-full bg-emerald-500 animate-ping opacity-75" />
-                  <span className="absolute inset-0 rounded-full bg-emerald-500" />
-                </span>
-              )}
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground block">Device Status</span>
-              <span className="font-semibold text-sm block">{underpass.underpass_status === 1 ? 'Online' : 'Offline'}</span>
-            </div>
+              </dl>
+            </CardContent>
           </Card>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Tabs Container */}
-      <motion.div className="mt-8 space-y-4" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.15 }}>
-        <div className="border-b border-border overflow-x-auto">
-          <nav className="flex space-x-1 sm:space-x-4 min-w-max pb-1" aria-label="Tabs">
-            <button
-              onClick={() => setActiveTab('chart')}
-              className={cn(
-                "py-2 px-3 sm:px-4 border-b-2 font-medium text-xs sm:text-sm transition-colors cursor-pointer",
-                activeTab === 'chart'
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Chart
-            </button>
-            <button
-              onClick={() => setActiveTab('history')}
-              className={cn(
-                "py-2 px-3 sm:px-4 border-b-2 font-medium text-xs sm:text-sm transition-colors cursor-pointer",
-                activeTab === 'history'
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              History
-            </button>
-            <button
-              onClick={() => setActiveTab('custom-chart')}
-              className={cn(
-                "py-2 px-3 sm:px-4 border-b-2 font-medium text-xs sm:text-sm transition-colors cursor-pointer",
-                activeTab === 'custom-chart'
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Custom Chart
-            </button>
-            {user && user.role === 'SuperAdmin' && (
-              <>
-                <button
-                  onClick={() => setActiveTab('ota')}
-                  className={cn(
-                    "py-2 px-3 sm:px-4 border-b-2 font-medium text-xs sm:text-sm transition-colors cursor-pointer",
-                    activeTab === 'ota'
-                      ? "border-primary text-primary"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  OTA
-                </button>
-                <button
-                  onClick={() => setActiveTab('calibrate')}
-                  className={cn(
-                    "py-2 px-3 sm:px-4 border-b-2 font-medium text-xs sm:text-sm transition-colors cursor-pointer",
-                    activeTab === 'calibrate'
-                      ? "border-primary text-primary"
-                      : "border-transparent text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  Calibrate
-                </button>
-              </>
-            )}
-            <button
-              onClick={() => setActiveTab('video')}
-              className={cn(
-                "py-2 px-3 sm:px-4 border-b-2 font-medium text-xs sm:text-sm transition-colors cursor-pointer",
-                activeTab === 'video'
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              Video Streaming
-            </button>
+      {/* Tabs */}
+      <div className="space-y-4">
+        <div className="overflow-x-auto border-b border-border">
+          <nav className="flex min-w-max gap-1" aria-label="Tabs" role="tablist">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  '-mb-px h-10 cursor-pointer border-b-2 px-3 text-sm outline-none transition-colors duration-150 ease-ui focus-visible:text-foreground',
+                  activeTab === tab.id
+                    ? 'border-brand text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
           </nav>
         </div>
 
@@ -678,10 +538,10 @@ export default function UnderpassDetailPage() {
           {/* Tab 1: Chart */}
           {activeTab === 'chart' && (
             <Card>
-              <CardContent className="pt-6 space-y-4">
+              <CardContent className="space-y-5">
                 <div className="flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between">
                   <div className="flex items-center gap-2">
-                    <Label htmlFor="chart-date">Date:</Label>
+                    <Label htmlFor="chart-date" className="text-subtle-foreground">Date</Label>
                     <Input
                       id="chart-date"
                       type="date"
@@ -692,54 +552,23 @@ export default function UnderpassDetailPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm" onClick={goToPreviousDay}>
-                      Previous
+                      <ChevronLeft strokeWidth={1.5} /> Previous day
                     </Button>
                     <Button variant="outline" size="sm" onClick={setTodayDate} disabled={isTodayActive}>
                       Today
                     </Button>
                     <Button variant="outline" size="sm" onClick={goToNextDay} disabled={isTodayActive}>
-                      Next
+                      Next day <ChevronRight strokeWidth={1.5} />
                     </Button>
                   </div>
                 </div>
 
                 {dailyChartQuery.isLoading ? (
-                  <div className="h-64 animate-pulse rounded-md bg-muted" />
+                  <div className="h-80 animate-pulse rounded-lg bg-muted" />
                 ) : !dailyChartQuery.data || dailyChartQuery.data.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-12">No history data available for this date</p>
+                  <p className="text-sm text-muted-foreground text-center py-12">No readings on this date</p>
                 ) : (
-                  <ResponsiveContainer width="100%" height={320}>
-                    <AreaChart data={formatChartData(dailyChartQuery.data)}>
-                      <defs>
-                        <linearGradient id="dailyWaterGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="dailyLidarGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="dailySubGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="time" tick={{ fontSize: 11 }} className="text-muted-foreground" />
-                      <YAxis className="text-muted-foreground" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'hsl(var(--popover))',
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: 'var(--radius)',
-                        }}
-                      />
-                      <Legend />
-                      <Area type="monotone" dataKey="waterLevel" stroke="#3b82f6" fill="url(#dailyWaterGrad)" name="Water Level %" dot={false} strokeWidth={2} />
-                      <Area type="monotone" dataKey="lidar" stroke="#8b5cf6" fill="url(#dailyLidarGrad)" name="LiDAR Distance (cm)" dot={false} strokeWidth={2} />
-                      <Area type="monotone" dataKey="submersible" stroke="#10b981" fill="url(#dailySubGrad)" name="Submersible Value" dot={false} strokeWidth={2} />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  <WaterLevelChart data={formatChartData(dailyChartQuery.data)} />
                 )}
               </CardContent>
             </Card>
@@ -748,7 +577,7 @@ export default function UnderpassDetailPage() {
           {/* Tab 2: History */}
           {activeTab === 'history' && (
             <Card>
-              <CardContent className="pt-6 space-y-4">
+              <CardContent className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-5 items-end">
                   <div className="space-y-1">
                     <Label>Start Date</Label>
@@ -781,13 +610,13 @@ export default function UnderpassDetailPage() {
                   data={historyQuery.data?.data || []}
                   loading={historyQuery.isLoading}
                   pageSize={10}
-                  emptyMessage="No history records found."
+                  emptyMessage="No readings in this range"
                 />
 
                 {historyQuery.data?.pagination && (
                   <div className="flex items-center justify-between mt-4">
-                    <span className="text-sm text-muted-foreground">
-                      Page {historyPage} of {historyQuery.data.pagination.pages} (Total: {historyQuery.data.pagination.total})
+                    <span className="font-mono text-xs text-muted-foreground">
+                      Page {historyPage} of {historyQuery.data.pagination.pages} · {historyQuery.data.pagination.total} readings
                     </span>
                     <div className="flex gap-2">
                       <Button
@@ -816,7 +645,7 @@ export default function UnderpassDetailPage() {
           {/* Tab 3: Custom Chart */}
           {activeTab === 'custom-chart' && (
             <Card>
-              <CardContent className="pt-6 space-y-4">
+              <CardContent className="space-y-5">
                 <div className="grid gap-4 sm:grid-cols-5 items-end">
                   <div className="space-y-1">
                     <Label>Start Date</Label>
@@ -840,42 +669,11 @@ export default function UnderpassDetailPage() {
                 </div>
 
                 {customChartQuery.isLoading ? (
-                  <div className="h-64 animate-pulse rounded-md bg-muted" />
+                  <div className="h-80 animate-pulse rounded-lg bg-muted" />
                 ) : !customChartQuery.data || customChartQuery.data.length === 0 ? (
-                  <p className="text-sm text-muted-foreground text-center py-12">No history data available for this range</p>
+                  <p className="text-sm text-muted-foreground text-center py-12">No readings in this range</p>
                 ) : (
-                  <ResponsiveContainer width="100%" height={320}>
-                    <AreaChart data={formatChartData(customChartQuery.data)}>
-                      <defs>
-                        <linearGradient id="customWaterGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="customLidarGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-                        </linearGradient>
-                        <linearGradient id="customSubGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                      <XAxis dataKey="time" tick={{ fontSize: 11 }} className="text-muted-foreground" />
-                      <YAxis className="text-muted-foreground" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'hsl(var(--popover))',
-                          border: '1px solid hsl(var(--border))',
-                          borderRadius: 'var(--radius)',
-                        }}
-                      />
-                      <Legend />
-                      <Area type="monotone" dataKey="waterLevel" stroke="#3b82f6" fill="url(#customWaterGrad)" name="Water Level %" dot={false} strokeWidth={2} />
-                      <Area type="monotone" dataKey="lidar" stroke="#8b5cf6" fill="url(#customLidarGrad)" name="LiDAR Distance (cm)" dot={false} strokeWidth={2} />
-                      <Area type="monotone" dataKey="submersible" stroke="#10b981" fill="url(#customSubGrad)" name="Submersible Value" dot={false} strokeWidth={2} />
-                    </AreaChart>
-                  </ResponsiveContainer>
+                  <WaterLevelChart data={formatChartData(customChartQuery.data)} />
                 )}
               </CardContent>
             </Card>
@@ -884,11 +682,11 @@ export default function UnderpassDetailPage() {
           {/* Tab 4: OTA */}
           {activeTab === 'ota' && (
             <Card>
-              <CardContent className="pt-6">
+              <CardContent>
                 <form onSubmit={handleOtaUpload} className="space-y-4">
                   <div className="grid gap-6 md:grid-cols-2 items-center">
                     <div className="space-y-1.5">
-                      <Label htmlFor="ota-file">Upload OTA File (.bin, .hex)</Label>
+                      <Label htmlFor="ota-file">OTA file (.bin or .hex)</Label>
                       <Input
                         id="ota-file"
                         type="file"
@@ -897,14 +695,11 @@ export default function UnderpassDetailPage() {
                         required
                       />
                     </div>
-                    <div className="space-y-1 text-sm bg-muted/30 p-3 border border-border rounded-lg">
-                      <p><strong>Current Version:</strong> {historyQuery.data?.data?.[0]?.version ?? 'N/A'}</p>
-                      <p>
-                        <strong>Last Updated:</strong>{' '}
-                        {underpass.ota_updated_at
-                          ? format(new Date(underpass.ota_updated_at), 'dd-MM-yyyy, HH:mm:ss')
-                          : 'N/A'}
-                      </p>
+                    <div className="space-y-2 rounded-lg bg-muted p-4 text-sm">
+                      <p className="flex gap-3"><span className="w-40 text-muted-foreground">Current version</span><span className="font-mono text-xs leading-5">{historyQuery.data?.data?.[0]?.version ?? 'N/A'}</span></p>
+                      <p className="flex gap-3"><span className="w-40 text-muted-foreground">Last updated</span><span className="font-mono text-xs leading-5">{underpass.ota_updated_at
+                          ? format(new Date(underpass.ota_updated_at), DATE_TIME)
+                          : 'N/A'}</span></p>
                     </div>
                   </div>
                   <div className="flex gap-4">
@@ -923,53 +718,47 @@ export default function UnderpassDetailPage() {
           {/* Tab 5: Calibrate */}
           {activeTab === 'calibrate' && (
             <Card>
-              <CardContent className="pt-6 space-y-6">
+              <CardContent className="space-y-6">
                 {/* Submersible Calibrate */}
                 <div className="space-y-4">
-                  <h3 className="text-base font-semibold">Submersible Calibration</h3>
+                  <h3 className="text-base font-medium">Submersible calibration</h3>
                   <div className="flex flex-col sm:flex-row gap-6 sm:items-center">
                     <div className="flex gap-4">
                       <Button onClick={() => handleCalibrateAction('set')} disabled={calibrate.isPending}>
-                        Submersible Calibrate
+                        Calibrate submersible
                       </Button>
                       <Button variant="secondary" onClick={() => handleCalibrateAction('reset')} disabled={calibrate.isPending}>
-                        Submersible Reset
+                        Reset submersible
                       </Button>
                     </div>
-                    <div className="text-sm">
-                      <p><strong>Submersible Calibrated Data:</strong> {underpass.calibrate_data ?? 'N/A'}</p>
-                      <p>
-                        <strong>Last Updated At:</strong>{' '}
-                        {underpass.submersible_updated_at
-                          ? format(new Date(underpass.submersible_updated_at), 'dd-MM-yyyy, HH:mm:ss')
-                          : 'N/A'}
-                      </p>
+                    <div className="space-y-2 text-sm">
+                      <p className="flex gap-3"><span className="w-40 text-muted-foreground">Calibrated data</span><span className="font-mono text-xs leading-5">{underpass.calibrate_data ?? 'N/A'}</span></p>
+                      <p className="flex gap-3"><span className="w-40 text-muted-foreground">Last updated</span><span className="font-mono text-xs leading-5">{underpass.submersible_updated_at
+                          ? format(new Date(underpass.submersible_updated_at), DATE_TIME)
+                          : 'N/A'}</span></p>
                     </div>
                   </div>
                 </div>
 
-                <hr className="border-border" />
+                <div className="h-px bg-border" />
 
                 {/* LiDAR Calibrate */}
                 <div className="space-y-4">
-                  <h3 className="text-base font-semibold">LiDAR Calibration</h3>
+                  <h3 className="text-base font-medium">LiDAR calibration</h3>
                   <div className="flex flex-col sm:flex-row gap-6 sm:items-center">
                     <div className="flex gap-4">
                       <Button onClick={() => handleLidarCalibrateAction('set')} disabled={lidarCalibrate.isPending}>
-                        Lidar Calibrate
+                        Calibrate LiDAR
                       </Button>
                       <Button variant="secondary" onClick={() => handleLidarCalibrateAction('reset')} disabled={lidarCalibrate.isPending}>
-                        Lidar Reset
+                        Reset LiDAR
                       </Button>
                     </div>
-                    <div className="text-sm">
-                      <p><strong>Lidar Calibrated Data:</strong> {underpass.lidar_calibrate_data ?? 'N/A'}</p>
-                      <p>
-                        <strong>Last Updated At:</strong>{' '}
-                        {underpass.lidar_updated_at
-                          ? format(new Date(underpass.lidar_updated_at), 'dd-MM-yyyy, HH:mm:ss')
-                          : 'N/A'}
-                      </p>
+                    <div className="space-y-2 text-sm">
+                      <p className="flex gap-3"><span className="w-40 text-muted-foreground">Calibrated data</span><span className="font-mono text-xs leading-5">{underpass.lidar_calibrate_data ?? 'N/A'}</span></p>
+                      <p className="flex gap-3"><span className="w-40 text-muted-foreground">Last updated</span><span className="font-mono text-xs leading-5">{underpass.lidar_updated_at
+                          ? format(new Date(underpass.lidar_updated_at), DATE_TIME)
+                          : 'N/A'}</span></p>
                     </div>
                   </div>
                 </div>
@@ -980,7 +769,7 @@ export default function UnderpassDetailPage() {
           {/* Tab 6: Video Streaming */}
           {activeTab === 'video' && (
             <Card>
-              <CardContent className="pt-6">
+              <CardContent>
                 <VideoPlayer
                   cameras={underpass.cameras || []}
                   underpassId={Number(id)}
@@ -989,7 +778,7 @@ export default function UnderpassDetailPage() {
             </Card>
           )}
         </div>
-      </motion.div>
+      </div>
 
       {/* Confirm Action Dialog */}
       <ConfirmDialog

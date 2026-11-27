@@ -3,24 +3,13 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Dialog } from '@base-ui/react/dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { AdminUser } from '@/types';
-import {
-  Building2,
-  Mail,
-  Phone,
-  Calendar,
-  ExternalLink,
-  Pencil,
-  Search,
-  X,
-  Copy,
-  Check,
-  ShieldAlert,
-} from 'lucide-react';
+import { ExternalLink, Pencil, Search, X, Copy, Check } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 interface UnderpassAdminDetailsDialogProps {
   user: AdminUser | null;
@@ -28,7 +17,11 @@ interface UnderpassAdminDetailsDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** Deterministic gradient avatar generator */
+/**
+ * Deterministic gradient avatar generator.
+ * No longer used by the user tables or this dialog (they use a neutral tile).
+ * Kept because ward/zone columns and the helper test still import it.
+ */
 export function getAvatarColors(name: string, id: number) {
   const gradients = [
     'from-blue-500 to-indigo-600 text-white',
@@ -82,44 +75,44 @@ export function UnderpassAdminDetailsDialog({
     }
   };
 
-  const avatarGradient = getAvatarColors(user.name, user.id);
   const initials = getInitials(user.name);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 transition-opacity data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[92vw] max-w-2xl max-h-[88vh] bg-background border border-border/80 rounded-2xl shadow-2xl z-50 flex flex-col overflow-hidden data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0 transition-all duration-200">
-          {/* Header Banner */}
-          <div className="relative px-6 pt-6 pb-5 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-b border-border/60">
+        <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50 transition-opacity duration-150 ease-ui data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
+        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-4rem)] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground transition-[opacity,scale] duration-150 ease-ui data-[ending-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:scale-95 data-[starting-style]:opacity-0">
+          {/* Header */}
+          <div className="border-b border-border p-5">
             <div className="flex items-start justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div
-                  className={`size-14 rounded-2xl bg-gradient-to-br ${avatarGradient} flex items-center justify-center text-xl font-bold shadow-md ring-2 ring-background`}
-                >
+              <div className="flex items-center gap-3">
+                <div className="flex size-9 shrink-0 select-none items-center justify-center rounded-lg bg-muted text-sm font-medium text-subtle-foreground">
                   {initials}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <Dialog.Title className="text-xl font-bold tracking-tight text-foreground">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Dialog.Title className="text-base font-medium leading-snug text-foreground">
                       {user.name}
                     </Dialog.Title>
-                    <Badge
-                      variant={user.is_active ? 'default' : 'secondary'}
-                      className="px-2.5 py-0.5 text-xs font-medium"
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 text-xs',
+                        user.is_active ? 'text-foreground' : 'text-muted-foreground'
+                      )}
                     >
                       <span
-                        className={`size-1.5 rounded-full mr-1.5 inline-block ${
-                          user.is_active ? 'bg-emerald-400 animate-pulse' : 'bg-muted-foreground'
-                        }`}
+                        className={cn(
+                          'size-1.5 rounded-full',
+                          user.is_active ? 'bg-positive' : 'bg-muted-foreground/60'
+                        )}
                       />
                       {user.is_active ? 'Active' : 'Inactive'}
-                    </Badge>
+                    </span>
                   </div>
-                  <Dialog.Description className="text-xs text-muted-foreground mt-0.5 flex items-center gap-2">
-                    <span>Underpass Administrator</span>
-                    <span>•</span>
-                    <span>ID #{user.id}</span>
+                  <Dialog.Description className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span>Underpass admin</span>
+                    <span aria-hidden className="text-border">/</span>
+                    <span className="font-mono">ID {user.id}</span>
                   </Dialog.Description>
                 </div>
               </div>
@@ -127,129 +120,133 @@ export function UnderpassAdminDetailsDialog({
                 render={
                   <Button
                     variant="ghost"
-                    size="icon-xs"
-                    className="rounded-full text-muted-foreground hover:text-foreground"
+                    size="icon-sm"
+                    className="text-muted-foreground"
+                    aria-label="Close"
                   >
-                    <X className="size-4" />
+                    <X className="size-4" strokeWidth={1.5} />
                   </Button>
                 }
               />
             </div>
 
-            {/* Quick Contact Bar */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 pt-3 border-t border-border/40 text-xs">
-              <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/50">
-                <div className="flex items-center gap-2 truncate">
-                  <Mail className="size-3.5 text-primary shrink-0" />
-                  <span className="truncate text-foreground font-medium">{user.email}</span>
-                </div>
+            {/* Contact */}
+            <div className="mt-4 grid grid-cols-1 gap-2 border-t border-border pt-4 sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
+                <span className="truncate font-mono text-xs text-foreground">{user.email}</span>
                 <Button
                   variant="ghost"
                   size="icon-xs"
+                  className="text-muted-foreground"
                   onClick={() => handleCopy(user.email, 'email')}
                   title="Copy email"
+                  aria-label="Copy email"
                 >
-                  {copiedEmail ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                  {copiedEmail ? (
+                    <Check className="size-4 text-positive" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="size-4" strokeWidth={1.5} />
+                  )}
                 </Button>
               </div>
 
-              <div className="flex items-center justify-between p-2 rounded-lg bg-card/60 border border-border/50">
-                <div className="flex items-center gap-2 truncate">
-                  <Phone className="size-3.5 text-primary shrink-0" />
-                  <span className="truncate text-foreground font-medium">
-                    {user.mobile_no || 'No mobile listed'}
-                  </span>
-                </div>
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
+                {user.mobile_no ? (
+                  <span className="truncate font-mono text-xs text-foreground">{user.mobile_no}</span>
+                ) : (
+                  <span className="truncate text-xs text-muted-foreground">No mobile listed</span>
+                )}
                 {user.mobile_no && (
                   <Button
                     variant="ghost"
                     size="icon-xs"
+                    className="text-muted-foreground"
                     onClick={() => handleCopy(user.mobile_no!, 'phone')}
                     title="Copy phone"
+                    aria-label="Copy phone"
                   >
-                    {copiedPhone ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+                    {copiedPhone ? (
+                      <Check className="size-4 text-positive" strokeWidth={1.5} />
+                    ) : (
+                      <Copy className="size-4" strokeWidth={1.5} />
+                    )}
                   </Button>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Underpasses Body */}
-          <div className="p-6 overflow-y-auto flex-1 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          {/* Assigned underpasses */}
+          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2">
-                <Building2 className="size-4 text-primary" />
-                <h3 className="font-semibold text-sm text-foreground">
-                  Assigned Underpasses
-                </h3>
-                <Badge variant="outline" className="text-xs px-2 py-0">
-                  {underpasses.length} Total
+                <h3 className="text-sm font-medium text-foreground">Assigned underpasses</h3>
+                <Badge variant="secondary" className="font-mono">
+                  {underpasses.length} total
                 </Badge>
               </div>
 
               {underpasses.length > 5 && (
                 <div className="relative w-full sm:w-56">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                  <Search
+                    className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    strokeWidth={1.5}
+                  />
                   <Input
-                    placeholder="Filter underpasses..."
+                    placeholder="Search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    className="h-8 text-xs pl-8 pr-3"
+                    className="h-8 pl-8 pr-3 text-sm"
                   />
                 </div>
               )}
             </div>
 
             {underpasses.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-center border border-dashed rounded-xl p-6 bg-muted/20">
-                <ShieldAlert className="size-10 text-muted-foreground/60 mb-2 stroke-1" />
-                <p className="font-medium text-sm text-foreground">No Underpasses Assigned</p>
-                <p className="text-xs text-muted-foreground mt-1 max-w-xs">
-                  This administrator currently does not have access to any specific underpasses.
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border px-5 py-10 text-center">
+                <p className="text-sm font-medium text-foreground">No underpasses assigned</p>
+                <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                  This admin doesn&apos;t have access to any underpasses
                 </p>
-                <Link href={`/users/underpass-admin/${user.id}/edit`} className="mt-4">
-                  <Button size="sm" variant="outline">
-                    <Pencil className="size-3 mr-1.5" /> Assign Underpasses
-                  </Button>
+                <Link
+                  href={`/users/underpass-admin/${user.id}/edit`}
+                  className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'mt-4')}
+                >
+                  <Pencil strokeWidth={1.5} /> Assign underpasses
                 </Link>
               </div>
             ) : filteredUnderpasses.length === 0 ? (
-              <div className="text-center py-8 text-xs text-muted-foreground">
-                No underpasses match &quot;{search}&quot;.
+              <div className="py-8 text-center text-xs text-muted-foreground">
+                No underpasses match &quot;{search}&quot;
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[320px] overflow-y-auto pr-1">
+              <div className="grid max-h-80 grid-cols-1 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
                 {filteredUnderpasses.map((u, index) => (
                   <div
                     key={u.id || index}
-                    className="group flex items-center justify-between p-3 rounded-xl border border-border/70 bg-card hover:bg-muted/40 hover:border-primary/40 transition-all shadow-2xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 transition-colors duration-150 ease-ui hover:bg-muted/50"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                      <span className="size-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-[10px] font-bold shrink-0">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted font-mono text-xs text-muted-foreground">
                         {index + 1}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-foreground truncate leading-tight">
+                        <p className="truncate text-sm leading-tight text-foreground">
                           {u.underpass_name}
                         </p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">
-                          ID: #{u.id}
+                        <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                          ID {u.id}
                         </p>
                       </div>
                     </div>
 
                     <Link
                       href={`/underpasses/${u.id}`}
-                      className="opacity-80 group-hover:opacity-100 transition-opacity"
+                      title="View underpass details"
+                      aria-label="View underpass details"
+                      className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'text-muted-foreground')}
                     >
-                      <Button
-                        variant="ghost"
-                        size="icon-xs"
-                        className="rounded-lg text-primary hover:bg-primary/10"
-                        title="View underpass details"
-                      >
-                        <ExternalLink className="size-3" />
-                      </Button>
+                      <ExternalLink className="size-4" strokeWidth={1.5} />
                     </Link>
                   </div>
                 ))}
@@ -257,21 +254,21 @@ export function UnderpassAdminDetailsDialog({
             )}
           </div>
 
-          {/* Dialog Footer */}
-          <div className="px-6 py-4 bg-muted/30 border-t border-border/60 flex items-center justify-between">
-            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-              <Calendar className="size-3" />
-              <span>Created {user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}</span>
-            </div>
+          {/* Footer */}
+          <div className="flex items-center justify-between border-t border-border bg-muted/50 px-5 py-4">
+            <span className="font-mono text-xs text-muted-foreground">
+              Created {user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'}
+            </span>
             <div className="flex items-center gap-2">
-              <Link href={`/users/underpass-admin/${user.id}/edit`}>
-                <Button size="sm" variant="outline" className="h-8">
-                  <Pencil className="size-3 mr-1.5" /> Edit User
-                </Button>
+              <Link
+                href={`/users/underpass-admin/${user.id}/edit`}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                <Pencil strokeWidth={1.5} /> Edit user
               </Link>
               <Dialog.Close
                 render={
-                  <Button size="sm" variant="default" className="h-8">
+                  <Button variant="default">
                     Done
                   </Button>
                 }

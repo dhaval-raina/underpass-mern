@@ -3,12 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useUnderpassList, useUpdateUser } from '@/hooks/use-underpasses';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Loader2 } from 'lucide-react';
-import Link from 'next/link';
+import { FormActions, FormPageHeader, FormPageSkeleton } from '@/components/forms/form-page';
 
 export default function EditUnderpassAdminPage() {
   const params = useParams();
@@ -60,60 +58,70 @@ export default function EditUnderpassAdminPage() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return <FormPageSkeleton />;
   }
 
   return (
-    <div className="max-w-lg mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/users/underpass-admin"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
-        <h1 className="text-3xl font-bold">Edit Underpass Admin</h1>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <FormPageHeader backHref="/users/underpass-admin" backLabel="Back to underpass admins" title="Edit underpass admin" />
       <Card>
-        <CardHeader><CardTitle>User Details</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base font-medium">Details</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="mobile">Mobile number</Label>
+                <Input id="mobile" value={form.mobile_no} onChange={(e) => setForm({ ...form, mobile_no: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">New password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  aria-describedby="password-hint"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                />
+                <p id="password-hint" className="text-xs text-muted-foreground">Leave blank to keep the current password</p>
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="mobile">Mobile No</Label>
-              <Input id="mobile" value={form.mobile_no} onChange={(e) => setForm({ ...form, mobile_no: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">New Password (leave blank to keep current)</Label>
-              <Input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Assigned Underpasses</Label>
-              <div className="max-h-48 overflow-y-auto border rounded-md p-2 space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <Label id="underpasses-label">Assigned underpasses</Label>
+                <span className="font-mono text-xs text-muted-foreground">{form.underpass_ids.length} selected</span>
+              </div>
+              <div
+                role="group"
+                aria-labelledby="underpasses-label"
+                className="max-h-48 space-y-0.5 overflow-y-auto rounded-lg border border-input p-1"
+              >
                 {underpasses?.map((u) => (
-                  <label key={u.id} className="flex items-center gap-2 p-1 hover:bg-accent rounded cursor-pointer">
+                  <label
+                    key={u.id}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 transition-colors duration-150 ease-ui hover:bg-muted"
+                  >
                     <input
                       type="checkbox"
                       checked={form.underpass_ids.includes(u.id)}
                       onChange={() => toggleUnderpass(u.id)}
-                      className="h-4 w-4"
+                      className="size-4 accent-brand"
                     />
-                    <span className="text-sm">{u.underpass_name}</span>
+                    <span className="text-sm text-foreground">{u.underpass_name}</span>
                   </label>
                 ))}
-                {!underpasses?.length && <p className="text-sm text-muted-foreground">No underpasses available</p>}
+                {!underpasses?.length && <p className="px-2 py-1.5 text-sm text-muted-foreground">No underpasses available</p>}
               </div>
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <div className="flex gap-3 pt-2">
-              <Button type="submit" disabled={updateUser.isPending}>
-                {updateUser.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Update User
-              </Button>
-              <Link href="/users/underpass-admin"><Button type="button" variant="outline">Cancel</Button></Link>
-            </div>
+            <FormActions cancelHref="/users/underpass-admin" submitLabel="Save" pending={updateUser.isPending} />
           </form>
         </CardContent>
       </Card>

@@ -5,24 +5,19 @@ import { useOtaData, useUploadOta, useResetOta } from '@/hooks/use-underpasses';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
 import { DataTable } from '@/components/tables/data-table';
 import { getOtaDeviceColumns, OtaDeviceRecord } from '@/components/tables/ota-device-columns';
-import {
-  Upload,
-  RotateCcw,
-  Cpu,
-  CheckCircle2,
-  AlertCircle,
-  Loader2,
-  Search,
-  RotateCw,
-  X,
-  FileCode,
-  ShieldCheck,
-  Building2,
-} from 'lucide-react';
+import { Upload, Loader2, Search, RotateCw, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+
+const STATUS_TABS = [
+  { value: 'all', label: 'All' },
+  { value: 'updated', label: 'Updated' },
+  { value: 'pending', label: 'Pending' },
+] as const;
 
 export default function OtaUpdatePage() {
   const { data, isLoading, isError, refetch, isFetching } = useOtaData();
@@ -42,7 +37,7 @@ export default function OtaUpdatePage() {
     return data?.underpasses || [];
   }, [data]);
 
-  // Executive KPI summary metrics
+  // Stats across every underpass returned by /api/ota (not paginated)
   const stats = useMemo(() => {
     const total = underpasses.length;
     const withMac = underpasses.filter((u) => u.mac_id).length;
@@ -58,6 +53,18 @@ export default function OtaUpdatePage() {
       updatedPct,
     };
   }, [underpasses]);
+
+  const kpis = [
+    { label: 'Firmware updated', value: `${stats.updatedPct}%`, note: `${stats.updated} of ${stats.withMac} with a MAC` },
+    { label: 'Updates pending', value: stats.pending, note: `of ${stats.total}` },
+    { label: 'Underpasses', value: stats.total, note: `${stats.withMac} with a MAC` },
+  ];
+
+  const tabCounts: Record<(typeof STATUS_TABS)[number]['value'], number> = {
+    all: underpasses.length,
+    updated: stats.updated,
+    pending: stats.pending,
+  };
 
   // Filtered devices for DataTable
   const filteredRecords = useMemo(() => {
@@ -106,11 +113,11 @@ export default function OtaUpdatePage() {
   const handleUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!file) {
-      toast.error('Please select a firmware binary file (.bin, .hex)');
+      toast.error('Choose a firmware file (.bin or .hex)');
       return;
     }
     if (!selectedMacs.length) {
-      toast.error('Select at least one station to deploy');
+      toast.error('Select at least one underpass');
       return;
     }
 
@@ -125,7 +132,7 @@ export default function OtaUpdatePage() {
       setSelectedMacs([]);
       if (fileRef.current) fileRef.current.value = '';
     } catch {
-      toast.error('Failed to upload OTA firmware');
+      toast.error('Failed to upload firmware');
     } finally {
       setUploading(false);
     }
@@ -136,7 +143,7 @@ export default function OtaUpdatePage() {
       try {
         setResettingId(id);
         await resetOta.mutateAsync(id);
-        toast.success('OTA status reset successfully');
+        toast.success('OTA status reset');
       } catch {
         toast.error('Failed to reset OTA status');
       } finally {
@@ -157,179 +164,138 @@ export default function OtaUpdatePage() {
 
   return (
     <div className="space-y-6 pb-10">
-      {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+      {/* Page header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Over-The-Air (OTA) Firmware
-            </h1>
-            <Badge variant="secondary" className="font-semibold text-xs px-2.5 py-0.5">
-              {stats.withMac} Deployable
+            <h1 className="text-3xl font-medium leading-tight text-foreground">OTA update</h1>
+            <Badge variant="secondary" className="font-mono">
+              {stats.withMac} deployable
             </Badge>
           </div>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-            Remotely upload, deploy, and monitor binary firmware packages to deployed underpass microcontroller nodes.
-          </p>
+          <p className="text-sm text-subtle-foreground">Upload firmware to underpass controllers</p>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="h-9 px-3 rounded-xl shadow-xs"
-            title="Refresh list"
-          >
-            <RotateCw className={`size-3.5 mr-1.5 ${isFetching ? 'animate-spin' : ''}`} />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="lg" onClick={() => refetch()} disabled={isFetching} title="Refresh">
+            <RotateCw className={cn(isFetching && 'animate-spin')} strokeWidth={1.5} />
             Refresh
           </Button>
         </div>
       </div>
 
-      {/* KPI Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Firmware Coverage</span>
-            <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-              <ShieldCheck className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.updatedPct}%</span>
-            <span className="text-xs text-muted-foreground">({stats.updated}/{stats.withMac})</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Active with latest firmware
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Pending Deployments</span>
-            <div className="size-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-              <RotateCcw className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.pending}</span>
-            <span className="text-xs text-muted-foreground">Stations</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">
-            Awaiting firmware update sync
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Total Station Fleet</span>
-            <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Building2 className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.total}</span>
-            <span className="text-xs text-muted-foreground">Stations</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">
-            {stats.withMac} configured with MAC hardware
-          </div>
-        </Card>
+      {/* Stats */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {kpis.map((kpi) => (
+          <Card key={kpi.label}>
+            <CardContent className="space-y-3">
+              <div className="text-sm text-subtle-foreground">{kpi.label}</div>
+              {isLoading ? (
+                <Skeleton className="h-8 w-16" />
+              ) : (
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-medium leading-none tabular-nums text-foreground">{kpi.value}</span>
+                  <span className="truncate font-mono text-xs text-muted-foreground">{kpi.note}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* Firmware Upload & Deployment Card */}
-      <Card className="rounded-2xl border-border/70 shadow-xs overflow-hidden bg-card/80 backdrop-blur-xs">
-        <CardHeader className="p-5 border-b border-border/60">
-          <CardTitle className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Upload className="size-5 text-primary" />
-            Upload & Deploy Firmware
-          </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground">
-            Select target underpass stations and upload a compiled binary image to initiate OTA flashing.
+      {/* Upload and deploy */}
+      <Card>
+        <CardHeader className="border-b border-border">
+          <CardTitle className="text-base font-medium text-foreground">Deploy firmware</CardTitle>
+          <CardDescription className="text-sm text-muted-foreground">
+            Choose underpasses, then upload a .bin or .hex image
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="p-5">
-          <form onSubmit={handleUpload} className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* Left 2 Cols: Target Stations Selector */}
-              <div className="md:col-span-2 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">
-                    Target Stations ({selectedMacs.length} selected)
-                  </span>
+        <CardContent>
+          <form onSubmit={handleUpload}>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              {/* Target underpasses */}
+              <div className="space-y-2 md:col-span-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-sm font-medium text-foreground">Underpasses</span>
+                    <span className="font-mono text-xs text-muted-foreground">{selectedMacs.length} selected</span>
+                  </div>
                   <Button
                     type="button"
                     variant="ghost"
                     size="xs"
                     onClick={handleSelectAllMacs}
-                    className="text-xs text-primary"
+                    className="text-subtle-foreground"
                   >
-                    {selectedMacs.length === eligibleUnderpasses.length ? 'Deselect All' : 'Select All'}
+                    {selectedMacs.length === eligibleUnderpasses.length ? 'Deselect all' : 'Select all'}
                   </Button>
                 </div>
 
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3 text-muted-foreground" />
+                  <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
                   <Input
-                    placeholder="Search deployable stations..."
+                    placeholder="Search"
                     value={underpassSearch}
                     onChange={(e) => setUnderpassSearch(e.target.value)}
-                    className="h-8 text-xs pl-8 pr-3 rounded-lg mb-2"
+                    className="h-8 pl-8 pr-3 text-sm"
                   />
                 </div>
 
-                <div className="max-h-44 overflow-y-auto border border-border/70 rounded-xl p-2 space-y-1 bg-background/50">
+                <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-lg border border-border p-1">
                   {eligibleUnderpasses.map((u) => {
                     const isSelected = selectedMacs.includes(u.mac_id!);
                     return (
                       <label
                         key={u.id}
-                        className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition-colors text-xs ${
-                          isSelected ? 'bg-primary/10 border border-primary/20' : 'hover:bg-muted/50 border border-transparent'
-                        }`}
+                        className={cn(
+                          'flex cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 text-sm transition-colors duration-150 ease-ui',
+                          isSelected ? 'bg-muted' : 'hover:bg-muted/60'
+                        )}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <input
                             type="checkbox"
                             checked={isSelected}
                             onChange={() => toggleMac(u.mac_id!)}
-                            className="size-4 rounded border-gray-300 text-primary cursor-pointer"
+                            className="size-4 shrink-0 cursor-pointer rounded accent-brand"
                           />
-                          <span className="font-medium text-foreground truncate">{u.underpass_name}</span>
+                          <span className="truncate text-foreground">{u.underpass_name}</span>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Badge variant="outline" className="font-mono text-[10px] px-2 py-0">
-                            {u.mac_id}
-                          </Badge>
-                          <Badge
-                            variant={u.ota_status === 1 ? 'default' : 'secondary'}
-                            className="text-[10px] px-2 py-0"
+                        <div className="flex shrink-0 items-center gap-4">
+                          <span className="font-mono text-xs text-muted-foreground">{u.mac_id}</span>
+                          <span
+                            className={cn(
+                              'inline-flex w-20 items-center gap-1.5 text-xs',
+                              u.ota_status === 1 ? 'text-foreground' : 'text-muted-foreground'
+                            )}
                           >
+                            <span
+                              className={cn(
+                                'size-1.5 rounded-full',
+                                u.ota_status === 1 ? 'bg-positive' : 'bg-muted-foreground/60'
+                              )}
+                            />
                             {u.ota_status === 1 ? 'Updated' : 'Pending'}
-                          </Badge>
+                          </span>
                         </div>
                       </label>
                     );
                   })}
                   {!eligibleUnderpasses.length && (
-                    <p className="text-xs text-muted-foreground text-center py-4">
-                      No matching MAC stations found.
+                    <p className="py-4 text-center text-sm text-muted-foreground">
+                      No underpasses with a MAC found
                     </p>
                   )}
                 </div>
               </div>
 
-              {/* Right Col: File Uploader & Deploy Button */}
-              <div className="space-y-4 flex flex-col justify-between">
+              {/* File and deploy */}
+              <div className="flex flex-col justify-between gap-4">
                 <div className="space-y-2">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                    <FileCode className="size-3.5 text-primary" /> Firmware Binary (.bin, .hex)
-                  </span>
-                  <div className="border-2 border-dashed border-border/80 hover:border-primary/50 rounded-xl p-4 text-center bg-muted/20 transition-colors">
+                  <span className="block text-sm font-medium text-foreground">Firmware file</span>
+                  <div className="rounded-lg border border-dashed border-input text-center transition-colors duration-150 ease-ui hover:bg-muted/60">
                     <input
                       ref={fileRef}
                       type="file"
@@ -338,13 +304,13 @@ export default function OtaUpdatePage() {
                       className="hidden"
                       id="ota-file-upload"
                     />
-                    <label htmlFor="ota-file-upload" className="cursor-pointer block">
-                      <Upload className="size-6 text-muted-foreground mx-auto mb-1 stroke-1" />
-                      <span className="text-xs font-medium text-foreground block truncate">
-                        {file ? file.name : 'Choose firmware file'}
+                    <label htmlFor="ota-file-upload" className="block cursor-pointer space-y-1 p-4">
+                      <Upload className="mx-auto size-4 text-muted-foreground" strokeWidth={1.5} />
+                      <span className="block truncate text-sm text-foreground">
+                        {file ? file.name : 'Choose file'}
                       </span>
-                      <span className="text-[10px] text-muted-foreground block mt-0.5">
-                        Max 16 MB • .bin or .hex
+                      <span className="block font-mono text-xs text-muted-foreground">
+                        Max 16 MB, .bin or .hex
                       </span>
                     </label>
                   </div>
@@ -352,11 +318,12 @@ export default function OtaUpdatePage() {
 
                 <Button
                   type="submit"
+                  size="lg"
                   disabled={!file || !selectedMacs.length || uploading}
-                  className="w-full h-9 rounded-xl font-semibold shadow-xs"
+                  className="w-full"
                 >
-                  {uploading && <Loader2 className="size-4 mr-2 animate-spin" />}
-                  Deploy to {selectedMacs.length} Station{selectedMacs.length !== 1 ? 's' : ''}
+                  {uploading && <Loader2 className="animate-spin" strokeWidth={1.5} />}
+                  Deploy to {selectedMacs.length} underpass{selectedMacs.length !== 1 ? 'es' : ''}
                 </Button>
               </div>
             </div>
@@ -364,102 +331,85 @@ export default function OtaUpdatePage() {
         </CardContent>
       </Card>
 
-      {/* Firmware Status Table Card */}
-      <Card className="rounded-2xl border-border/70 shadow-xs overflow-hidden bg-card/80 backdrop-blur-xs">
-        <CardHeader className="p-5 border-b border-border/60">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <CardTitle className="text-lg font-semibold text-foreground">
-                Device Firmware Fleet Status
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Showing {filteredRecords.length} of {underpasses.length} underpass devices
+      {/* Firmware status table */}
+      <Card>
+        <CardHeader className="border-b border-border">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-0.5">
+              <CardTitle className="text-base font-medium text-foreground">Devices</CardTitle>
+              <CardDescription className="font-mono text-xs text-muted-foreground">
+                {filteredRecords.length} of {underpasses.length}
               </CardDescription>
             </div>
 
-            {/* Filter Toolbar */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
               <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
                 <Input
-                  placeholder="Search underpass or MAC..."
+                  placeholder="Search"
                   value={tableSearch}
                   onChange={(e) => setTableSearch(e.target.value)}
-                  className="h-9 text-xs pl-9 pr-8 rounded-xl bg-background/80"
+                  className="h-9 pl-9 pr-8 text-sm"
                 />
                 {tableSearch && (
                   <button
                     type="button"
                     onClick={() => setTableSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors duration-150 ease-ui hover:text-foreground"
                   >
-                    <X className="size-3.5" />
+                    <X className="size-4" strokeWidth={1.5} />
                   </button>
                 )}
               </div>
 
-              {/* Status Tabs */}
-              <div className="inline-flex items-center p-1 rounded-xl bg-muted/60 border border-border/60 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('all')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    statusFilter === 'all'
-                      ? 'bg-background text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  All ({underpasses.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('updated')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    statusFilter === 'updated'
-                      ? 'bg-background text-emerald-600 dark:text-emerald-400 shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Updated ({stats.updated})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('pending')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    statusFilter === 'pending'
-                      ? 'bg-background text-amber-600 dark:text-amber-400 shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Pending ({stats.pending})
-                </button>
+              {/* Status filter */}
+              <div className="inline-flex items-center gap-0.5 rounded-lg bg-muted p-0.5 text-sm">
+                {STATUS_TABS.map((tab) => {
+                  const active = statusFilter === tab.value;
+                  return (
+                    <button
+                      key={tab.value}
+                      type="button"
+                      onClick={() => setStatusFilter(tab.value)}
+                      aria-pressed={active}
+                      className={cn(
+                        'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-3 transition-colors duration-150 ease-ui',
+                        active
+                          ? 'bg-background text-foreground ring-1 ring-border'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                    >
+                      {tab.label}
+                      <span className="font-mono text-xs text-muted-foreground">{tabCounts[tab.value]}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="p-0">
+        <CardContent>
           {isError ? (
-            <div className="text-center py-16 px-4">
-              <p className="text-destructive font-medium text-sm">Failed to load firmware status</p>
-              <Button onClick={() => refetch()} variant="outline" size="sm" className="mt-3 rounded-xl">
+            <div className="px-4 py-16 text-center">
+              <p className="text-sm font-medium text-destructive">Couldn&apos;t load firmware status</p>
+              <Button onClick={() => refetch()} variant="outline" size="sm" className="mt-3">
                 Retry
               </Button>
             </div>
           ) : (
-            <div className="p-4">
-              <DataTable
-                columns={columns}
-                data={filteredRecords}
-                loading={isLoading}
-                pageSize={10}
-                emptyMessage={
-                  tableSearch || statusFilter !== 'all'
-                    ? 'No device firmware records match your filter.'
-                    : 'No underpasses found.'
-                }
-              />
-            </div>
+            <DataTable
+              columns={columns}
+              data={filteredRecords}
+              loading={isLoading}
+              pageSize={10}
+              emptyMessage={
+                tableSearch || statusFilter !== 'all'
+                  ? 'No devices match your filters'
+                  : 'No underpasses found'
+              }
+            />
           )}
         </CardContent>
       </Card>

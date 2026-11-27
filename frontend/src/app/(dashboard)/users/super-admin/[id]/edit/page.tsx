@@ -3,12 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useUser, useUpdateUser } from '@/hooks/use-underpasses';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft, Loader2 } from 'lucide-react';
-import Link from 'next/link';
+import { FormActions, FormPageHeader, FormPageSkeleton } from '@/components/forms/form-page';
 
 export default function EditSuperAdminPage() {
   const params = useParams();
@@ -37,43 +35,43 @@ export default function EditSuperAdminPage() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-64"><Loader2 className="h-8 w-8 animate-spin" /></div>;
+    return <FormPageSkeleton />;
   }
 
   return (
-    <div className="max-w-lg mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/users/super-admin"><Button variant="ghost" size="icon"><ArrowLeft className="h-4 w-4" /></Button></Link>
-        <h1 className="text-3xl font-bold">Edit Super Admin</h1>
-      </div>
+    <div className="max-w-3xl space-y-6">
+      <FormPageHeader backHref="/users/super-admin" backLabel="Back to super admins" title="Edit super admin" />
       <Card>
-        <CardHeader><CardTitle>User Details</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="text-base font-medium">Details</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="mobile">Mobile No</Label>
-              <Input id="mobile" value={form.mobile_no} onChange={(e) => setForm({ ...form, mobile_no: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">New Password (leave blank to keep current)</Label>
-              <Input id="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="mobile">Mobile number</Label>
+                <Input id="mobile" value={form.mobile_no} onChange={(e) => setForm({ ...form, mobile_no: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="password">New password</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  aria-describedby="password-hint"
+                  value={form.password}
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                />
+                <p id="password-hint" className="text-xs text-muted-foreground">Leave blank to keep the current password</p>
+              </div>
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <div className="flex gap-3 pt-2">
-              <Button type="submit" disabled={updateUser.isPending}>
-                {updateUser.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Update User
-              </Button>
-              <Link href="/users/super-admin"><Button type="button" variant="outline">Cancel</Button></Link>
-            </div>
+            <FormActions cancelHref="/users/super-admin" submitLabel="Save" pending={updateUser.isPending} />
           </form>
         </CardContent>
       </Card>

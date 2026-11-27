@@ -3,27 +3,21 @@
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { useUsers, useDeleteUser, useToggleUserActive } from '@/hooks/use-underpasses';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { DataTable } from '@/components/tables/data-table';
 import { getUnderpassAdminColumns } from '@/components/tables/underpass-admin-columns';
 import { UnderpassAdminDetailsDialog } from '@/components/users/underpass-admin-details-dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AdminUser } from '@/types';
-import {
-  Plus,
-  Search,
-  Users,
-  ShieldCheck,
-  Building2,
-  Layers,
-  ArrowLeft,
-  RotateCw,
-  X,
-} from 'lucide-react';
+import { Plus, Search, ArrowLeft, RotateCw, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
+
+type StatusFilter = 'all' | 'active' | 'inactive';
 
 export default function UnderpassAdminPage() {
   const { data, isLoading, isError, refetch, isFetching } = useUsers('Underpass');
@@ -31,7 +25,7 @@ export default function UnderpassAdminPage() {
   const toggleActive = useToggleUserActive();
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
@@ -39,7 +33,7 @@ export default function UnderpassAdminPage() {
 
   const users = useMemo(() => data?.data || [], [data]);
 
-  // Executive KPI summary metrics
+  // Summary metrics
   const stats = useMemo(() => {
     const total = users.length;
     const active = users.filter((u) => u.is_active).length;
@@ -66,6 +60,19 @@ export default function UnderpassAdminPage() {
       activePct: total > 0 ? Math.round((active / total) * 100) : 0,
     };
   }, [users]);
+
+  const kpis: { label: string; value: string | number; note: string }[] = [
+    { label: 'Underpass admins', value: stats.total, note: `${stats.active} active` },
+    { label: 'Active', value: `${stats.activePct}%`, note: `${stats.active} of ${stats.total}` },
+    { label: 'Underpasses covered', value: stats.distinctCovered, note: 'distinct' },
+    { label: 'Underpasses per admin', value: stats.avgCoverage, note: 'average' },
+  ];
+
+  const filterOptions: { value: StatusFilter; label: string; count: number }[] = [
+    { value: 'all', label: 'All', count: users.length },
+    { value: 'active', label: 'Active', count: stats.active },
+    { value: 'inactive', label: 'Inactive', count: stats.inactive },
+  ];
 
   // Filtered dataset for DataTable
   const filteredUsers = useMemo(() => {
@@ -134,188 +141,124 @@ export default function UnderpassAdminPage() {
 
   return (
     <div className="space-y-6 pb-10">
-      {/* Page Header */}
+      {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <Link href="/users">
-            <Button variant="outline" size="icon" className="rounded-xl shadow-xs">
-              <ArrowLeft className="size-4" />
-            </Button>
+          <Link
+            href="/users"
+            aria-label="Back to users"
+            title="Back to users"
+            className={buttonVariants({ variant: 'outline', size: 'icon-lg' })}
+          >
+            <ArrowLeft strokeWidth={1.5} />
           </Link>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-                Underpass Admins
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-3xl font-medium leading-tight text-foreground">
+                Underpass admins
               </h1>
-              <Badge variant="secondary" className="font-semibold text-xs px-2.5 py-0.5">
-                {stats.total} Registered
+              <Badge variant="secondary" className="font-mono">
+                {stats.total} total
               </Badge>
             </div>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-0.5">
-              Manage zonal and regional administrators with underpass assignments and permissions.
+            <p className="mt-0.5 text-sm text-subtle-foreground">
+              Admins and the underpasses assigned to them
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="sm"
+            size="lg"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="h-9 px-3 rounded-xl shadow-xs"
             title="Refresh list"
           >
-            <RotateCw className={`size-3.5 mr-1.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <RotateCw className={isFetching ? 'animate-spin' : undefined} strokeWidth={1.5} />
             Refresh
           </Button>
 
-          <Link href="/users/underpass-admin/new">
-            <Button size="sm" className="h-9 px-4 rounded-xl shadow-sm font-semibold">
-              <Plus className="size-4 mr-1.5" /> Add Underpass Admin
-            </Button>
+          <Link href="/users/underpass-admin/new" className={buttonVariants({ size: 'lg' })}>
+            <Plus strokeWidth={1.5} /> Add underpass admin
           </Link>
         </div>
       </div>
 
-      {/* KPI Overview Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Total Administrators</span>
-            <div className="size-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-              <Users className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.total}</span>
-            <span className="text-xs text-muted-foreground">Admins</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1">
-            <span className="text-emerald-500 font-semibold">{stats.active}</span> Active accounts
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Active Operational</span>
-            <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
-              <ShieldCheck className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.activePct}%</span>
-            <span className="text-xs text-muted-foreground">({stats.active}/{stats.total})</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            System operational status
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Underpasses Covered</span>
-            <div className="size-8 rounded-xl bg-blue-500/10 text-blue-500 flex items-center justify-center">
-              <Building2 className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.distinctCovered}</span>
-            <span className="text-xs text-muted-foreground">Locations</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">
-            Unique underpasses mapped
-          </div>
-        </Card>
-
-        <Card className="p-4 rounded-2xl border-border/70 shadow-xs relative overflow-hidden bg-card/60 backdrop-blur-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-muted-foreground">Avg. Coverage</span>
-            <div className="size-8 rounded-xl bg-violet-500/10 text-violet-500 flex items-center justify-center">
-              <Layers className="size-4" />
-            </div>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-foreground">{stats.avgCoverage}</span>
-            <span className="text-xs text-muted-foreground">per Admin</span>
-          </div>
-          <div className="mt-2 text-[11px] text-muted-foreground">
-            Assignment distribution
-          </div>
-        </Card>
+      {/* Stats */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {kpis.map((kpi) => (
+          <Card key={kpi.label}>
+            <CardContent className="space-y-3">
+              <div className="text-sm text-subtle-foreground">{kpi.label}</div>
+              {isLoading ? (
+                <Skeleton className="h-8 w-16" />
+              ) : (
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-medium leading-none tabular-nums text-foreground">{kpi.value}</span>
+                  <span className="truncate font-mono text-xs text-muted-foreground">{kpi.note}</span>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* Main Table Card */}
-      <Card className="rounded-2xl border-border/70 shadow-xs overflow-hidden bg-card/80 backdrop-blur-xs">
+      {/* Table */}
+      <Card className="overflow-hidden">
         <CardHeader className="p-5 border-b border-border/60">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <CardTitle className="text-lg font-semibold text-foreground">
-                Underpass Administrator Directory
+              <CardTitle className="text-base font-medium text-foreground">
+                All underpass admins
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Showing {filteredUsers.length} of {users.length} administrators
+              <CardDescription className="mt-0.5 text-xs text-muted-foreground">
+                Showing {filteredUsers.length} of {users.length} admins
               </CardDescription>
             </div>
 
-            {/* Filter & Search Toolbar */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              {/* Search Box */}
+            {/* Search and status filter */}
+            <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
               <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+                <Search
+                  className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  strokeWidth={1.5}
+                />
                 <Input
-                  placeholder="Search name, email, underpass..."
+                  placeholder="Search"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-9 text-xs pl-9 pr-8 rounded-xl bg-background/80"
+                  className="h-9 pl-9 pr-8 text-sm"
                 />
                 {search && (
                   <button
                     type="button"
                     onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                    aria-label="Clear search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground transition-colors duration-150 ease-ui hover:text-foreground"
                   >
-                    <X className="size-3.5" />
+                    <X className="size-4" strokeWidth={1.5} />
                   </button>
                 )}
               </div>
 
-              {/* Status Segmented Tabs */}
-              <div className="inline-flex items-center p-1 rounded-xl bg-muted/60 border border-border/60 text-xs">
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('all')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    statusFilter === 'all'
-                      ? 'bg-background text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  All ({users.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('active')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    statusFilter === 'active'
-                      ? 'bg-background text-emerald-600 dark:text-emerald-400 shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Active ({stats.active})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStatusFilter('inactive')}
-                  className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
-                    statusFilter === 'inactive'
-                      ? 'bg-background text-foreground shadow-2xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  Inactive ({stats.inactive})
-                </button>
+              <div className="inline-flex items-center rounded-lg border border-border bg-muted p-1 text-xs">
+                {filterOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setStatusFilter(option.value)}
+                    className={cn(
+                      'cursor-pointer rounded-md px-3 py-1 font-medium transition-colors duration-150 ease-ui',
+                      statusFilter === option.value
+                        ? 'bg-background text-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {option.label}
+                    <span className="ml-1.5 font-mono text-muted-foreground">{option.count}</span>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -323,9 +266,9 @@ export default function UnderpassAdminPage() {
 
         <CardContent className="p-0">
           {isError ? (
-            <div className="text-center py-16 px-4">
-              <p className="text-destructive font-medium text-sm">Failed to load underpass administrators</p>
-              <Button onClick={() => refetch()} variant="outline" size="sm" className="mt-3 rounded-xl">
+            <div className="px-4 py-16 text-center">
+              <p className="text-sm font-medium text-destructive">Couldn&apos;t load underpass admins</p>
+              <Button onClick={() => refetch()} variant="outline" size="sm" className="mt-3">
                 Retry
               </Button>
             </div>
@@ -338,8 +281,8 @@ export default function UnderpassAdminPage() {
                 pageSize={10}
                 emptyMessage={
                   search || statusFilter !== 'all'
-                    ? 'No administrators match your active filters.'
-                    : 'No underpass administrators found. Create your first admin.'
+                    ? 'No underpass admins match your filters'
+                    : 'No underpass admins yet'
                 }
               />
             </div>
@@ -347,22 +290,22 @@ export default function UnderpassAdminPage() {
         </CardContent>
       </Card>
 
-      {/* Underpass & User Details Inspection Modal */}
+      {/* Admin details */}
       <UnderpassAdminDetailsDialog
         user={selectedUser}
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
       />
 
-      {/* Delete User Confirmation Modal */}
+      {/* Delete confirmation */}
       <ConfirmDialog
         open={deleteId !== null}
         onOpenChange={(open) => {
           if (!open) setDeleteId(null);
         }}
-        title="Delete Administrator"
-        description="Are you sure you want to delete this administrator? This action will revoke their access to all assigned underpasses and cannot be undone."
-        confirmLabel="Delete User"
+        title="Delete underpass admin"
+        description="Delete this admin? They lose access to every assigned underpass. This can't be undone."
+        confirmLabel="Delete admin"
         variant="destructive"
         onConfirm={handleDeleteConfirm}
         loading={deleteUser.isPending}

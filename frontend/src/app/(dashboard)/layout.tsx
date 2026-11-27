@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
-import { Loader2, Sun, Moon, LogOut } from 'lucide-react';
+import { Loader2, Sun, Moon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useTheme } from 'next-themes';
 
@@ -23,7 +23,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (loading) {
     return (
       <div className="h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        <Loader2 className="size-5 animate-spin text-muted-foreground" strokeWidth={1.5} />
       </div>
     );
   }
@@ -34,31 +34,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="flex h-screen overflow-hidden bg-background">
       <Sidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
-        <header className="h-14 border-b border-border/80 bg-background/80 backdrop-blur-md flex items-center justify-between px-6 shrink-0 z-10">
+        <header className="h-14 border-b border-border bg-background flex items-center justify-between px-6 max-md:pl-16 shrink-0 z-10">
           <Breadcrumbs />
-          <div className="flex items-center gap-4">
-            <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-              System Live
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="text-sm font-medium text-foreground/80 hidden sm:inline">{user.name}</span>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-9 w-9 rounded-lg hover:bg-accent"
-                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                title="Toggle Theme"
-              >
-                {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4 text-slate-700" />}
-              </Button>
-            </div>
+          <div className="flex items-center gap-2 ml-auto">
+            <span className="text-sm text-subtle-foreground hidden sm:inline">{user.name}</span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-label="Toggle theme"
+            >
+              {theme === 'dark' ? <Sun strokeWidth={1.5} /> : <Moon strokeWidth={1.5} />}
+            </Button>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-6 bg-muted/20">{children}</main>
+        <main className="flex-1 overflow-y-auto">
+          <div className="mx-auto w-full max-w-400 px-6 py-6 lg:px-8 lg:py-8">{children}</div>
+        </main>
       </div>
     </div>
   );

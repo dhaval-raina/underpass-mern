@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/auth-context';
 import {
   LayoutDashboard,
@@ -23,25 +22,26 @@ import {
   User,
   Grid3x3,
   LocateFixed,
+  type LucideIcon,
 } from 'lucide-react';
 import { useState, useCallback } from 'react';
 
 interface NavChild {
   href: string;
   label: string;
-  icon: any;
+  icon: LucideIcon;
 }
 
 interface NavGroup {
   label: string;
-  icon: any;
+  icon: LucideIcon;
   children: NavChild[];
 }
 
 interface NavLink {
   href: string;
   label: string;
-  icon: any;
+  icon: LucideIcon;
 }
 
 type NavItem = NavLink | NavGroup | 'divider';
@@ -69,25 +69,48 @@ function isActive(href: string, pathname: string): boolean {
 
 const navItems: NavItem[] = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/map', label: 'Map View', icon: MapPin },
+  { href: '/map', label: 'Map', icon: MapPin },
   { href: '/underpasses', label: 'Underpasses', icon: TrafficCone },
   'divider',
   { href: '/history', label: 'History', icon: History },
-  { href: '/error-history', label: 'Error History', icon: AlertCircle },
+  { href: '/error-history', label: 'Error history', icon: AlertCircle },
   'divider',
-  { href: '/mac-binding', label: 'MAC Binding', icon: Link2 },
-  { href: '/ota-update', label: 'OTA Update', icon: Upload },
+  { href: '/mac-binding', label: 'MAC binding', icon: Link2 },
+  { href: '/ota-update', label: 'OTA update', icon: Upload },
   {
     label: 'Masters',
     icon: Layers,
     children: [
-      { href: '/zones', label: 'Zone', icon: Grid3x3 },
-      { href: '/wards', label: 'Ward', icon: LocateFixed },
+      { href: '/zones', label: 'Zones', icon: Grid3x3 },
+      { href: '/wards', label: 'Wards', icon: LocateFixed },
     ],
   },
   'divider',
   { href: '/users', label: 'Users', icon: Users },
 ];
+
+/** Shared row styles: 36px rows, 16px icons in one column, 10px gap to the label. */
+const rowBase =
+  'relative flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-sm outline-none transition-colors duration-150 ease-ui focus-visible:ring-2 focus-visible:ring-sidebar-ring/60';
+const rowIdle = 'text-subtle-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground';
+const rowActive = 'bg-sidebar-accent text-sidebar-foreground shadow-[inset_0_0_0_1px_var(--sidebar-border)]';
+const iconCls = 'size-4 shrink-0';
+
+/** Flat product mark: an underpass arch with the water line across it, in the accent color. */
+function LogoMark() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 shrink-0 text-brand" fill="none" aria-hidden>
+      <path d="M3 20V11a9 9 0 0 1 18 0v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M7 20v-8a5 5 0 0 1 10 0v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      <path d="M2 16.5h20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="2.5 2.5" />
+    </svg>
+  );
+}
+
+/** Thin accent bar marking the selected row. */
+function ActiveBar() {
+  return <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-sidebar-primary" aria-hidden />;
+}
 
 /**
  * Collapsible sidebar navigation with desktop collapsible mode and mobile drawer overlay.
@@ -127,24 +150,17 @@ export function Sidebar() {
     const active = isActive(item.href, pathname);
 
     return (
-      <Link key={item.href} href={item.href} onClick={() => setMobileOpen(false)}>
-        <Button
-          variant="ghost"
-          title={collapsed ? item.label : undefined}
-          className={cn(
-            'relative w-full justify-start gap-3 overflow-hidden',
-            collapsed && 'justify-center px-2',
-            active
-              ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-              : 'text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
-          )}
-        >
-          {active && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-0.5 rounded-r-full bg-sidebar-primary" />
-          )}
-          <Icon className={cn('h-4 w-4 shrink-0', active && 'text-sidebar-primary')} />
-          {!collapsed && <span>{item.label}</span>}
-        </Button>
+      <Link
+        key={item.href}
+        href={item.href}
+        onClick={() => setMobileOpen(false)}
+        title={collapsed ? item.label : undefined}
+        aria-current={active ? 'page' : undefined}
+        className={cn(rowBase, active ? rowActive : rowIdle, collapsed && 'md:justify-center md:px-0')}
+      >
+        {active && <ActiveBar />}
+        <Icon className={iconCls} strokeWidth={1.5} />
+        <span className={cn('truncate', collapsed && 'md:hidden')}>{item.label}</span>
       </Link>
     );
   }
@@ -155,52 +171,47 @@ export function Sidebar() {
     const groupActive = isChildActive(pathname, item.children);
 
     return (
-      <div key={item.label}>
-        <Button
-          variant="ghost"
+      <div key={item.label} className="space-y-0.5">
+        <button
+          type="button"
           title={collapsed ? item.label : undefined}
+          aria-expanded={open}
           className={cn(
-            'relative w-full justify-start gap-3 overflow-hidden',
-            collapsed && 'justify-center px-2',
-            groupActive
-              ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-              : 'text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
+            rowBase,
+            'cursor-pointer',
+            rowIdle,
+            groupActive && 'text-sidebar-foreground',
+            collapsed && 'md:justify-center md:px-0'
           )}
-          onClick={() => { if (!collapsed) toggleSection(item.label); }}
+          onClick={() => toggleSection(item.label)}
         >
-          {groupActive && (
-            <span className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-0.5 rounded-r-full bg-sidebar-primary" />
-          )}
-          <Icon className={cn('h-4 w-4 shrink-0', groupActive && 'text-sidebar-primary')} />
-          {!collapsed && (
-            <>
-              <span className="flex-1 text-left">{item.label}</span>
-              <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', open && 'rotate-180')} />
-            </>
-          )}
-        </Button>
-        {(!collapsed && open) && (
-          <div className="ml-3 mt-1 space-y-0.5 border-l border-sidebar-border pl-2">
+          <Icon className={iconCls} strokeWidth={1.5} />
+          <span className={cn('flex-1 truncate text-left', collapsed && 'md:hidden')}>{item.label}</span>
+          <ChevronDown
+            className={cn(
+              'size-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-ui',
+              open && 'rotate-180',
+              collapsed && 'md:hidden'
+            )}
+            strokeWidth={1.5}
+          />
+        </button>
+        {open && (
+          <div className={cn('space-y-0.5', collapsed && 'md:hidden')}>
             {item.children.map((child) => {
               const ChildIcon = child.icon;
               const childActive = isActive(child.href, pathname);
               return (
-                <Link key={child.href} href={child.href} onClick={() => setMobileOpen(false)}>
-                  <Button
-                    variant="ghost"
-                    className={cn(
-                      'relative w-full justify-start gap-3 overflow-hidden',
-                      childActive
-                        ? 'bg-sidebar-accent text-sidebar-accent-foreground'
-                        : 'text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60'
-                    )}
-                  >
-                    {childActive && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-r-full bg-sidebar-primary" />
-                    )}
-                    <ChildIcon className={cn('h-3.5 w-3.5 shrink-0', childActive && 'text-sidebar-primary')} />
-                    <span className="text-sm">{child.label}</span>
-                  </Button>
+                <Link
+                  key={child.href}
+                  href={child.href}
+                  onClick={() => setMobileOpen(false)}
+                  aria-current={childActive ? 'page' : undefined}
+                  className={cn(rowBase, 'pl-9', childActive ? rowActive : rowIdle)}
+                >
+                  {childActive && <ActiveBar />}
+                  <ChildIcon className={cn(iconCls, 'text-muted-foreground')} strokeWidth={1.5} />
+                  <span className="truncate">{child.label}</span>
                 </Link>
               );
             })}
@@ -210,75 +221,83 @@ export function Sidebar() {
     );
   }
 
-  const sidebarContent = (
-    <>
-      <div className="flex items-center justify-between px-4 h-14 border-b border-sidebar-border shrink-0 bg-sidebar/50">
-        <div className={cn('flex items-center gap-3 overflow-hidden', collapsed && 'justify-center w-full')}>
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-sky-400 text-white text-xs font-black shadow-sm shrink-0">
-            U
-          </div>
-          {!collapsed && (
-            <span className="font-bold tracking-wider text-sm bg-gradient-to-r from-foreground via-foreground/90 to-foreground/70 bg-clip-text text-transparent">
-              UNDERPASS
-            </span>
-          )}
-        </div>
-        <Button variant="ghost" size="icon" onClick={toggleCollapsed} className="h-7 w-7 hidden md:inline-flex shrink-0 text-sidebar-foreground/50 hover:text-sidebar-foreground">
-          <ChevronLeft className={cn('h-3.5 w-3.5 transition-transform duration-200', collapsed && 'rotate-180')} />
-        </Button>
-        <Button variant="ghost" size="icon" onClick={() => setMobileOpen(false)} className="h-7 w-7 md:hidden shrink-0">
-          <X className="h-4 w-4" />
-        </Button>
-      </div>
-
-      <nav className="flex-1 overflow-y-auto p-2 space-y-0.5 scrollbar-thin">
-        {navItems.map((item, i) => {
-          if (item === 'divider') {
-            return <div key={'divider-' + i} className="my-2 mx-3 h-px bg-sidebar-border/60" />;
-          }
-          if (isNavGroup(item)) return renderNavGroup(item);
-          if (isNavLink(item)) return renderNavLink(item);
-          return null;
-        })}
-      </nav>
-
-      <div className="p-2 border-t border-sidebar-border shrink-0 space-y-0.5">
-        {renderNavLink({ href: '/profile', label: 'Profile', icon: User })}
-        <Button
-          variant="ghost"
-          title={collapsed ? 'Logout' : undefined}
-          className={cn(
-            'w-full justify-start gap-3 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent/60',
-            collapsed && 'justify-center px-2'
-          )}
-          onClick={logout}
-        >
-          <LogOut className="h-4 w-4 shrink-0" />
-          {!collapsed && <span>Logout</span>}
-        </Button>
-      </div>
-    </>
-  );
-
   return (
     <>
-      <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)} className="fixed top-3 left-3 z-50 md:hidden">
-        <Menu className="h-5 w-5" />
-      </Button>
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        aria-label="Open menu"
+        className="fixed left-3 top-3 z-50 inline-flex size-8 items-center justify-center rounded-lg text-subtle-foreground transition-colors duration-150 ease-ui hover:bg-accent md:hidden"
+      >
+        <Menu className="size-4" strokeWidth={1.5} />
+      </button>
 
       {mobileOpen && (
-        <div className="fixed inset-0 bg-black/40 z-40 md:hidden" onClick={() => setMobileOpen(false)} />
+        <div className="fixed inset-0 z-40 bg-black/40 md:hidden" onClick={() => setMobileOpen(false)} />
       )}
 
       <aside
         className={cn(
-          'bg-sidebar border-r border-sidebar-border h-screen flex flex-col transition-all duration-300 shrink-0',
-          collapsed ? 'w-16' : 'w-60',
-          'max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 max-md:shadow-xl',
+          'flex h-screen shrink-0 flex-col border-r border-sidebar-border bg-sidebar',
+          collapsed ? 'md:w-16' : 'md:w-60',
+          'max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 max-md:w-64 max-md:transition-transform max-md:duration-300 max-md:ease-ui',
           mobileOpen ? 'max-md:translate-x-0' : 'max-md:-translate-x-full'
         )}
       >
-        {sidebarContent}
+        <div
+          className={cn(
+            'flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-4',
+            collapsed && 'md:justify-center md:px-0'
+          )}
+        >
+          <Link href="/" className={cn('flex items-center gap-2.5 overflow-hidden rounded-md', collapsed && 'md:hidden')}>
+            <LogoMark />
+            <span className="text-base font-medium leading-none text-sidebar-foreground">Underpass</span>
+          </Link>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 ease-ui hover:bg-sidebar-accent hover:text-sidebar-foreground md:inline-flex"
+          >
+            <ChevronLeft
+              className={cn('size-4 transition-transform duration-200 ease-ui', collapsed && 'rotate-180')}
+              strokeWidth={1.5}
+            />
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Close menu"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-sidebar-accent md:hidden"
+          >
+            <X className="size-4" strokeWidth={1.5} />
+          </button>
+        </div>
+
+        <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
+          {navItems.map((item, i) => {
+            if (item === 'divider') {
+              return <div key={'divider-' + i} className="mx-2.5 my-3 h-px bg-sidebar-border" />;
+            }
+            if (isNavGroup(item)) return renderNavGroup(item);
+            if (isNavLink(item)) return renderNavLink(item);
+            return null;
+          })}
+        </nav>
+
+        <div className="shrink-0 space-y-0.5 border-t border-sidebar-border px-3 py-3">
+          {renderNavLink({ href: '/profile', label: 'Profile', icon: User })}
+          <button
+            type="button"
+            title={collapsed ? 'Log out' : undefined}
+            className={cn(rowBase, rowIdle, 'cursor-pointer', collapsed && 'md:justify-center md:px-0')}
+            onClick={logout}
+          >
+            <LogOut className={iconCls} strokeWidth={1.5} />
+            <span className={cn(collapsed && 'md:hidden')}>Log out</span>
+          </button>
+        </div>
       </aside>
     </>
   );
