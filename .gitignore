@@ -44,3 +44,7 @@ npm-debug.log*
 .agents
 .commandcode
 backend/public/streams
+CLAUDE.md
+.claude/agents/*
+.claude/docs/*
+docs/*
